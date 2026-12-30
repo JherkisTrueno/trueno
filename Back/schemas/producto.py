@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -18,6 +18,7 @@ class ProductoCreate(BaseModel):
     stock_bodega_inicial: int = Field(0, ge=0)
     stock_minimo: int = Field(5, ge=0)
     ubicacion: Optional[str] = "tienda"
+    alternativa_ids: Optional[List[int]] = None
 
 
 class ProductoUpdate(BaseModel):
@@ -33,6 +34,11 @@ class ProductoUpdate(BaseModel):
     stock_minimo: Optional[int] = Field(None, ge=0)
     stock_bodega: Optional[int] = Field(None, ge=0)
     ubicacion: Optional[str] = None
+    alternativa_ids: Optional[List[int]] = None
+
+
+class AlternativasUpdate(BaseModel):
+    alternativa_ids: List[int] = Field(default_factory=list)
 
 
 class ProductoResponse(BaseModel):
@@ -52,6 +58,7 @@ class ProductoResponse(BaseModel):
     ventas_sin_stock: int
     ubicacion: str
     activo: bool
+    alternativa_ids: List[int] = Field(default_factory=list)
     fecha_creacion: datetime
     fecha_edicion: datetime
 
@@ -76,6 +83,7 @@ class ProductoResponse(BaseModel):
             "ventas_sin_stock": obj.ventas_sin_stock,
             "ubicacion": obj.ubicacion.value,
             "activo": obj.activo,
+            "alternativa_ids": [alt.id for alt in (getattr(obj, "alternativas", None) or [])],
             "fecha_creacion": obj.fecha_creacion,
             "fecha_edicion": obj.fecha_edicion,
         }

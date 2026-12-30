@@ -22,5 +22,8 @@ export const productos = {
         client.post(`/productos/${id}/ajustar-stock`, null, { params: { nuevo_stock, ubicacion } }),
     moverBodegaATienda: (id, cantidad) =>
         client.post(`/productos/${id}/mover-bodega-tienda`, null, { params: { cantidad } }),
+    alternativas: (id) => client.get(`/productos/${id}/alternativas`),
+    actualizarAlternativas: (id, alternativa_ids) =>
+        client.put(`/productos/${id}/alternativas`, { alternativa_ids }),
     historial: (id) => client.get(`/productos/${id}/historial`),
 }

@@ -1,33 +1,46 @@
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from database import Base, engine
+from database import Base, SessionLocal, engine
 from core.db_migrations import asegurar_columnas_catalogo
+from core.security import ensure_initial_admin, get_current_user
 import os
 from pathlib import Path
 
-from routers import productos, ventas, alertas, reportes, devoluciones, movimientos, caja, sistema, configuracion
+from routers import auth, productos, ventas, alertas, reportes, devoluciones, movimientos, caja, sistema, configuracion
 import models.caja  # noqa: F401 (Necesario para que SQLAlchemy registre las tablas)
 import models.configuracion  # noqa: F401 (Necesario para que SQLAlchemy registre las tablas)
+import models.usuario  # noqa: F401 (Necesario para que SQLAlchemy registre las tablas)
 
 # Crear todas las tablas al iniciar
 Base.metadata.create_all(bind=engine)
 asegurar_columnas_catalogo(engine)
+with SessionLocal() as _db_init:
+    ensure_initial_admin(_db_init)
 
+ENVIRONMENT = os.getenv("ENVIRONMENT", "development").lower()
 app = FastAPI(
     title="Sistema de Inventario y Ventas - Trueno Motors",
     description="API para gestión de inventario, ventas y reportes de Trueno Motors Uyuni",
-    version="1.0.0"
+    version="1.0.0",
+    docs_url="/docs" if ENVIRONMENT != "production" else None,
+    redoc_url="/redoc" if ENVIRONMENT != "production" else None,
 )
 
-# ✅ CORS — permite que el frontend (Vue, Flutter, etc.) se conecte
+# ✅ CORS restringido por variable de entorno ALLOWED_ORIGINS (coma-separados)
+_raw_origins = os.getenv(
+    "ALLOWED_ORIGINS",
+    "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000",
+)
+_allowed_origins = [o.strip() for o in _raw_origins.split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # En producción cambia esto por la URL real del frontend
+    allow_origins=_allowed_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 # ✅ Manejo global de errores inesperados persistente y proactivo
@@ -72,15 +85,32 @@ async def generic_exception_handler(request: Request, exc: Exception):
     )
 
 # ✅ Routers
-app.include_router(productos.router,    prefix="/productos",    tags=["Productos"])
-app.include_router(ventas.router,       prefix="/ventas",       tags=["Ventas"])
-app.include_router(devoluciones.router, prefix="/devoluciones", tags=["Devoluciones"])
-app.include_router(alertas.router,      prefix="/alertas",      tags=["Alertas"])
-app.include_router(reportes.router,     prefix="/reportes",     tags=["Reportes"])
-app.include_router(movimientos.router,  prefix="/movimientos",  tags=["Movimientos"])
-app.include_router(caja.router,         prefix="/caja",         tags=["Caja"])
-app.include_router(sistema.router,      prefix="/sistema",      tags=["Sistema"])
-app.include_router(configuracion.router, prefix="/configuracion", tags=["Configuración"])
+_auth_dep = [Depends(get_current_user)]
+app.include_router(auth.router,          prefix="/auth",          tags=["Autenticación"])
+app.include_router(productos.router,     prefix="/productos",     tags=["Productos"],     dependencies=_auth_dep)
+app.include_router(ventas.router,        prefix="/ventas",        tags=["Ventas"],        dependencies=_auth_dep)
+app.include_router(devoluciones.router,  prefix="/devoluciones",  tags=["Devoluciones"],  dependencies=_auth_dep)
+app.include_router(alertas.router,       prefix="/alertas",       tags=["Alertas"],       dependencies=_auth_dep)
+app.include_router(reportes.router,      prefix="/reportes",      tags=["Reportes"],      dependencies=_auth_dep)
+app.include_router(movimientos.router,   prefix="/movimientos",   tags=["Movimientos"],   dependencies=_auth_dep)
+app.include_router(caja.router,          prefix="/caja",          tags=["Caja"],          dependencies=_auth_dep)
+app.include_router(sistema.router,       prefix="/sistema",       tags=["Sistema"],       dependencies=_auth_dep)
+app.include_router(configuracion.router, prefix="/configuracion", tags=["Configuración"], dependencies=_auth_dep)
+
+
+@app.get("/health", tags=["Sistema"])
+def health_check():
+    """Verificar que la API y la base de datos están funcionando"""
+    try:
+        from database import engine
+        with engine.connect() as conn:
+            conn.execute(__import__('sqlalchemy').text("SELECT 1"))
+        return {"estado": "ok", "base_de_datos": "conectada"}
+    except Exception as e:
+        return JSONResponse(
+            status_code=503,
+            content={"estado": "error", "detalle": str(e)}
+        )
 
 
 # ✅ Servir el Frontend Construido (Producción)
@@ -91,7 +121,7 @@ app.mount("/uploads", StaticFiles(directory=str(uploads_path)), name="uploads")
 
 # Prefijos de API que NO deben ser interceptados por el catch-all de la SPA
 API_PREFIXES = {
-    "productos", "ventas", "devoluciones", "alertas",
+    "auth", "productos", "ventas", "devoluciones", "alertas",
     "reportes", "movimientos", "caja", "sistema",
     "configuracion", "health", "docs", "openapi.json", "redoc", "uploads"
 }
@@ -136,18 +166,3 @@ else:
             "sistema": "Trueno Motors - Desarrollo",
             "estado": "Frontend no compilado. Usa 'npm run build' en la carpeta Front."
         }
-
-
-@app.get("/health", tags=["Sistema"])
-def health_check():
-    """Verificar que la API y la base de datos están funcionando"""
-    try:
-        from database import engine
-        with engine.connect() as conn:
-            conn.execute(__import__('sqlalchemy').text("SELECT 1"))
-        return {"estado": "ok", "base_de_datos": "conectada"}
-    except Exception as e:
-        return JSONResponse(
-            status_code=503,
-            content={"estado": "error", "detalle": str(e)}
-        )

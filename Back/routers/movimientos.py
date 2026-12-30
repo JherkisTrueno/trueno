@@ -67,6 +67,7 @@ def listar_movimientos(
                 "motivo": m.motivo.value if hasattr(m.motivo, "value") else m.motivo,
                 "cantidad": m.cantidad,
                 "referencia_id": m.referencia_id,
+                "usuario_nombre": m.usuario_nombre,
                 "fecha": m.fecha,
             }
             for m in movimientos

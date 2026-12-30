@@ -28,6 +28,36 @@ def asegurar_columnas_catalogo(engine: Engine):
         for sentencia in pendientes:
             conn.execute(text(sentencia))
 
+        # Columnas de usuarios y auditoría (migración segura e idempotente)
+        extra_cols = {
+            "usuarios": [
+                ("telefono", "VARCHAR(40)"),
+                ("telegram_chat_id", "VARCHAR(60)"),
+                ("verificado", "BOOLEAN NOT NULL DEFAULT FALSE"),
+                ("codigo_verificacion", "VARCHAR(10)"),
+                ("codigo_expira_en", "TIMESTAMP"),
+            ],
+            "ventas": [
+                ("usuario_id", "INTEGER"),
+                ("usuario_nombre", "VARCHAR(60)"),
+            ],
+            "movimientos_inventario": [
+                ("usuario_id", "INTEGER"),
+                ("usuario_nombre", "VARCHAR(60)"),
+            ],
+            "movimientos_caja": [
+                ("usuario_id", "INTEGER"),
+                ("usuario_nombre", "VARCHAR(60)"),
+            ],
+        }
+        for tabla, cols in extra_cols.items():
+            if tabla not in tablas:
+                continue
+            existentes = {col["name"] for col in inspector.get_columns(tabla)}
+            for col_name, col_type in cols:
+                if col_name not in existentes:
+                    conn.execute(text(f"ALTER TABLE {tabla} ADD COLUMN {col_name} {col_type}"))
+
         # PostgreSQL: asegurar nuevo valor del enum de movimientos
         if engine.dialect.name == "postgresql":
             conn.execute(text("""

@@ -12,6 +12,8 @@ def registrar_movimiento(
     motivo: MotivoMovimientoEnum,
     cantidad: int,
     referencia_id: int | None = None,
+    usuario_id: int | None = None,
+    usuario_nombre: str | None = None,
 ):
     if cantidad <= 0:
         raise Exception("La cantidad del movimiento debe ser mayor a 0")
@@ -22,6 +24,8 @@ def registrar_movimiento(
         motivo=motivo,
         cantidad=cantidad,
         referencia_id=referencia_id,
+        usuario_id=usuario_id,
+        usuario_nombre=usuario_nombre,
     )
     db.add(movimiento)
 

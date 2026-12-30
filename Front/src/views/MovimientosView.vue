@@ -1,22 +1,27 @@
 <template>
   <div>
-    <div class="page-header">
+    <div class="page-header" style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap">
       <div>
-        <h1 class="page-title">📊 Movimientos de Inventario</h1>
+        <h1 class="page-title">Movimientos de Inventario</h1>
         <p class="page-subtitle">Ingresos, salidas y ajustes de stock · {{ total }} registros</p>
       </div>
-      <button class="btn btn-secondary btn-sm" @click="exportarCSV">📥 Exportar CSV</button>
+      <div style="display:flex; gap:8px; flex-wrap:wrap">
+        <button class="btn btn-primary btn-sm" @click="exportarExcel" :disabled="exportando">
+          {{ exportando ? 'Generando...' : 'Exportar Excel' }}
+        </button>
+        <button class="btn btn-secondary btn-sm" @click="exportarCSV">CSV</button>
+      </div>
     </div>
 
     <!-- Filtros -->
     <div class="card" style="margin-bottom: 20px; padding: 14px 16px;">
-      <div style="display: grid; grid-template-columns: 1fr 150px 150px 150px; gap: 12px; align-items: center;">
-        <input v-model="filtros.buscar" class="input" placeholder="🔍  Buscar producto..." @input="cargar" />
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: center;">
+        <input v-model="filtros.buscar" class="input" placeholder="Buscar producto..." @input="cargar" />
         <select v-model="filtros.tipo" class="input" @change="cargar">
-          <option value="">Todos</option>
-          <option value="ingreso">📥 Ingreso</option>
-          <option value="salida">📤 Salida</option>
-          <option value="ajuste">🔧 Ajuste</option>
+          <option value="">Todos los tipos</option>
+          <option value="ingreso">Ingreso</option>
+          <option value="salida">Salida</option>
+          <option value="ajuste">Ajuste</option>
         </select>
         <input v-model="filtros.desde" type="date" class="input" @change="cargar" />
         <input v-model="filtros.hasta" type="date" class="input" @change="cargar" />
@@ -35,13 +40,14 @@
             <th>Tipo</th>
             <th>Motivo</th>
             <th>Cantidad</th>
+            <th>Usuario</th>
             <th>Ref.</th>
           </tr>
         </thead>
         <tbody>
           <tr v-if="movimientos.length === 0">
             <td colspan="7" class="empty-state">
-              <div class="empty-state-icon">📊</div>
+              <div class="empty-state-icon">—</div>
               <div class="empty-state-text">Sin movimientos para los filtros aplicados</div>
             </td>
           </tr>
@@ -59,6 +65,7 @@
                 {{ m.tipo === 'salida' ? '−' : '+' }}{{ m.cantidad }}
               </span>
             </td>
+            <td style="color:var(--color-muted); font-size:11px">{{ m.usuario_nombre || '—' }}</td>
             <td style="color:var(--color-muted); font-size:11px">{{ m.referencia_id ? '#' + m.referencia_id : '—' }}</td>
           </tr>
         </tbody>
@@ -101,6 +108,11 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { movimientos as movimientosApi } from '@/api/movimientos'
+import { reportes as reportesApi } from '@/api/reportes'
+import { useToast } from '@/composables/useToast'
+
+const toast = useToast()
+const exportando = ref(false)
 
 const movimientos = ref([])
 const cargando = ref(true)
@@ -162,20 +174,53 @@ function paginaSiguiente() {
   cargar()
 }
 
+async function exportarExcel() {
+  exportando.value = true
+  try {
+    const params = {}
+    if (filtros.value.tipo) params.tipo = filtros.value.tipo
+    if (filtros.value.buscar) params.buscar = filtros.value.buscar
+    if (filtros.value.desde) params.fecha_desde = filtros.value.desde
+    if (filtros.value.hasta) params.fecha_hasta = filtros.value.hasta
+    const res = await reportesApi.exportarMovimientosXlsx(params)
+    const sufijo = `${filtros.value.desde || 'inicio'}_${filtros.value.hasta || new Date().toISOString().slice(0, 10)}`
+    const url = URL.createObjectURL(new Blob([res.data]))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `movimientos_${sufijo}.xlsx`
+    a.click()
+    URL.revokeObjectURL(url)
+    toast.success('Excel de movimientos descargado')
+  } catch (e) {
+    toast.error(e.message || 'No se pudo generar el Excel')
+  } finally {
+    exportando.value = false
+  }
+}
+
 function exportarCSV() {
   const headers = ['ID', 'Fecha', 'Producto', 'Código', 'Tipo', 'Motivo', 'Cantidad', 'Referencia']
   const rows = movimientos.value.map(m => [
-    m.id, fmtFecha(m.fecha), `"${m.nombre_producto}"`, m.codigo_producto,
+    m.id, `"${fmtFecha(m.fecha)}"`, `"${m.nombre_producto}"`, m.codigo_producto,
     m.tipo, m.motivo, m.cantidad, m.referencia_id || ''
   ])
-  const csv = [headers, ...rows].map(r => r.join(',')).join('\n')
+  const resumen = [
+    [],
+    ['RESUMEN'],
+    ['Ingresos (uds)', sumaIngreso.value],
+    ['Salidas (uds)', sumaSalida.value],
+    ['Ajustes (registros)', cantAjuste.value],
+  ]
+  const csv = [headers, ...rows, ...resumen].map(r => r.join(',')).join('\n')
+  const sufijo = `${filtros.value.desde || 'inicio'}_${filtros.value.hasta || new Date().toISOString().slice(0, 10)}`
   const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `movimientos_${new Date().toISOString().slice(0, 10)}.csv`
+  a.download = `movimientos_${sufijo}.csv`
   a.click()
   URL.revokeObjectURL(url)
+  toast.success('CSV de movimientos descargado')
 }
 
 onMounted(cargar)

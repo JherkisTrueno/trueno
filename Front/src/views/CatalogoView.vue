@@ -2,11 +2,11 @@
   <div>
     <div class="page-header" style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
       <div>
-        <h1 class="page-title">🖼️ Catálogo de Productos</h1>
+        <h1 class="page-title">Catálogo de Productos</h1>
         <p class="page-subtitle">Genera catálogo general o por categorías seleccionadas.</p>
       </div>
       <button class="btn btn-primary" @click="generarPdf" :disabled="generandoPdf">
-        {{ generandoPdf ? 'Generando...' : '📄 Generar PDF' }}
+        {{ generandoPdf ? 'Generando...' : 'Generar PDF' }}
       </button>
     </div>
 
@@ -53,7 +53,7 @@
 
     <div v-else>
       <div v-if="productos.length === 0" class="card empty-state" style="padding:26px;">
-        <div class="empty-state-icon">🗂️</div>
+        <div class="empty-state-icon">—</div>
         <div class="empty-state-text">No hay productos para este catálogo.</div>
       </div>
 
@@ -82,6 +82,9 @@
 import { ref, computed, onMounted } from 'vue'
 import { productos as productosApi } from '@/api/productos'
 import { catalogoPdfConfig } from '@/config/catalogoPdfConfig'
+import { useToast } from '@/composables/useToast'
+
+const toast = useToast()
 
 const categorias = ref([])
 const categoriasSeleccionadas = ref([])
@@ -185,7 +188,7 @@ async function generarPdf() {
     window.URL.revokeObjectURL(url)
   } catch (error) {
     console.error('No se pudo generar el PDF', error)
-    alert('No se pudo generar el PDF del catálogo')
+    toast.error('No se pudo generar el PDF del catálogo')
   } finally {
     generandoPdf.value = false
   }

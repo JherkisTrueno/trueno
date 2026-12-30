@@ -1,7 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Request
 from sqlalchemy.orm import Session
 from database import get_db
-from schemas.producto import ProductoCreate, ProductoUpdate, ProductoResponse
+from core.security import get_current_user
+from models.movimiento import MovimientoInventario
+from models.usuario import Usuario
+from schemas.producto import AlternativasUpdate, ProductoCreate, ProductoUpdate, ProductoResponse
 from services import producto_service
 from typing import List, Optional
 from pathlib import Path
@@ -62,25 +65,26 @@ def categorias(
 async def upload_imagen_producto(
     archivo: UploadFile = File(...),
 ):
-    """Sube imagen local y devuelve URL pública para asociar al producto."""
+    """Sube imagen a Cloudflare R2 (o local en desarrollo) y devuelve URL pública."""
+    from services.storage_service import guardar_imagen_producto
+
     tipos_permitidos = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
     ext = tipos_permitidos.get(archivo.content_type)
     if not ext:
         raise HTTPException(status_code=400, detail="Formato no permitido. Usa JPG, PNG o WEBP")
 
-    nombre_archivo = f"{uuid4().hex}{ext}"
-    destino = UPLOADS_DIR / nombre_archivo
-
     contenido = await archivo.read()
     if len(contenido) > 5 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="La imagen excede 5MB")
 
-    with open(destino, "wb") as f:
-        f.write(contenido)
+    try:
+        url = guardar_imagen_producto(contenido, archivo.content_type, ext)
+    except RuntimeError as e:
+        raise HTTPException(status_code=501, detail=str(e))
 
     return {
         "mensaje": "Imagen subida correctamente",
-        "url": f"/uploads/productos/{nombre_archivo}"
+        "url": url,
     }
 
 
@@ -202,14 +206,23 @@ def ingresar_stock(
     cantidad: int = Query(..., gt=0, description="Cantidad a ingresar"),
     motivo: str = Query("compra", description="Motivo: compra, devolucion, correccion"),
     ubicacion: str = Query("tienda", description="Ubicación destino: tienda o bodega"),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user),
 ):
     """
     Registra el ingreso de mercadería a un producto.
     Úsalo cuando llegue nueva mercadería a la tienda.
     """
     try:
-        return producto_service.ingresar_stock_producto(db, producto_id, cantidad, motivo, ubicacion)
+        res = producto_service.ingresar_stock_producto(db, producto_id, cantidad, motivo, ubicacion)
+        ultimo = db.query(MovimientoInventario).filter(
+            MovimientoInventario.producto_id == producto_id
+        ).order_by(MovimientoInventario.id.desc()).first()
+        if ultimo and not ultimo.usuario_nombre:
+            ultimo.usuario_id = current_user.id
+            ultimo.usuario_nombre = current_user.username
+            db.commit()
+        return res
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -219,14 +232,23 @@ def ajustar_stock(
     producto_id: int,
     nuevo_stock: int = Query(..., ge=0, description="Nuevo valor de stock"),
     ubicacion: str = Query("tienda", description="Ubicación a ajustar: tienda o bodega"),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user),
 ):
     """
     Ajuste manual de stock (para cuando el inventario físico no coincide).
     Registra el cambio como movimiento de corrección.
     """
     try:
-        return producto_service.ajustar_stock_manual(db, producto_id, nuevo_stock, ubicacion)
+        res = producto_service.ajustar_stock_manual(db, producto_id, nuevo_stock, ubicacion)
+        ultimo = db.query(MovimientoInventario).filter(
+            MovimientoInventario.producto_id == producto_id
+        ).order_by(MovimientoInventario.id.desc()).first()
+        if ultimo and not ultimo.usuario_nombre:
+            ultimo.usuario_id = current_user.id
+            ultimo.usuario_nombre = current_user.username
+            db.commit()
+        return res
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -235,11 +257,47 @@ def ajustar_stock(
 def mover_bodega_tienda(
     producto_id: int,
     cantidad: int = Query(..., gt=0, description="Cantidad a mover de bodega a tienda"),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user),
 ):
     """Mueve stock interno desde bodega a tienda para disponibilidad de venta."""
     try:
-        return producto_service.mover_stock_bodega_a_tienda(db, producto_id, cantidad)
+        res = producto_service.mover_stock_bodega_a_tienda(db, producto_id, cantidad)
+        ultimos = db.query(MovimientoInventario).filter(
+            MovimientoInventario.producto_id == producto_id
+        ).order_by(MovimientoInventario.id.desc()).limit(2).all()
+        for mov in ultimos:
+            if not mov.usuario_nombre:
+                mov.usuario_id = current_user.id
+                mov.usuario_nombre = current_user.username
+        db.commit()
+        return res
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get("/{producto_id}/alternativas", response_model=List[ProductoResponse])
+def obtener_alternativas(producto_id: int, db: Session = Depends(get_db)):
+    """Obtener productos alternativos/sugeridos configurados para un producto."""
+    try:
+        alternativas = producto_service.obtener_alternativas(db, producto_id)
+        return [ProductoResponse.from_orm(p) for p in alternativas]
+    except Exception as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.put("/{producto_id}/alternativas", response_model=List[ProductoResponse])
+def actualizar_alternativas(
+    producto_id: int,
+    payload: AlternativasUpdate,
+    db: Session = Depends(get_db)
+):
+    """Reemplaza la lista de productos alternativos/sugeridos de un producto."""
+    try:
+        alternativas = producto_service.actualizar_alternativas(
+            db, producto_id, payload.alternativa_ids
+        )
+        return [ProductoResponse.from_orm(p) for p in alternativas]
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 

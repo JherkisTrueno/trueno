@@ -13,18 +13,21 @@
     <div class="pos-left">
       <div style="margin-bottom: 16px">
         <h1 style="font-size:20px; font-weight:800; margin:0 0 4px">Punto de Venta</h1>
-        <p style="font-size:12px; color: var(--color-muted); margin:0">Busca + Enter para agregar · Rápido como caja</p>
+        <p style="font-size:12px; color: var(--color-muted); margin:0">Busca + Enter para agregar · F2 buscar · F8 cobrar</p>
       </div>
 
       <!-- Barra de búsqueda -->
       <div class="pos-search-container" style="margin-bottom: 16px">
+        <Search :size="18" class="pos-search-icon" />
         <input
           ref="inputBusqueda"
           v-model="query"
           class="input"
-          style="border:none; background:transparent; font-size:16px; padding: 10px 14px"
-          placeholder="Nombre o código del producto... (F2)"
-          @keydown.enter="seleccionarPrimero"
+          style="border:none; background:transparent; font-size:15px; padding: 10px 12px 10px 38px; box-shadow:none"
+          placeholder="Nombre o código del producto... (Enter para agregar)"
+          @keydown.enter.prevent="seleccionarPrimero"
+          @keydown.down.prevent="moverSeleccion(1)"
+          @keydown.up.prevent="moverSeleccion(-1)"
           @input="buscar"
           autofocus
         />
@@ -36,18 +39,42 @@
           v-for="(p, i) in resultados"
           :key="p.id"
           class="resultado-item"
-          :class="{ 'resultado-selected': i === indiceSeleccionado }"
+          :class="{ 'resultado-selected': i === indiceSeleccionado, 'resultado-agotado': p.stock === 0 }"
           @click="agregarAlCarrito(p)"
+          @mouseenter="indiceSeleccionado = i; cargarAlternativasPara(p)"
         >
+          <img v-if="p.imagen_url" :src="p.imagen_url" :alt="p.nombre" class="product-thumb" />
+          <div v-else class="product-thumb-placeholder">
+            <ImageOff :size="14" />
+          </div>
           <div style="flex:1; min-width:0">
             <div style="font-weight:600; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">
               {{ p.nombre }}
             </div>
-            <div style="font-size:11px; color:var(--color-muted)">{{ p.codigo }}</div>
+            <div class="resultado-meta">
+              <span>{{ p.codigo }}</span>
+              <span v-if="p.categoria" class="resultado-cat">· {{ p.categoria }}</span>
+              <button
+                v-if="p.alternativa_ids && p.alternativa_ids.length > 0"
+                type="button"
+                class="badge badge-amber sug-trigger"
+                @click.stop="cargarAlternativasPara(p, true)"
+              >
+                <Sparkles :size="10" /> {{ p.alternativa_ids.length }} alt.
+              </button>
+            </div>
           </div>
           <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px">
-            <span style="font-weight:700; color:var(--color-success); font-size:14px">Bs {{ fmt(p.precio1) }}</span>
-            <span :class="stockBadge(p)" style="font-size:10px">{{ p.stock === 0 ? 'Sin stock' : p.stock + ' uds' }}</span>
+            <span style="font-weight:700; color:var(--color-accent-2); font-size:14px">Bs {{ fmt(p.precio1) }}</span>
+            <div style="display:flex; gap:4px; align-items:center">
+              <span v-if="p.stock_bodega > 0" class="badge badge-cyan" style="font-size:10px">
+                Bod: {{ p.stock_bodega }}
+              </span>
+              <span :class="stockBadge(p)" style="font-size:10px">{{ p.stock === 0 ? 'Sin stock' : p.stock + ' uds' }}</span>
+            </div>
+            <div v-if="p.precio2 || p.precio3 || p.precio4" style="font-size:10px; color:var(--color-muted)">
+              {{ [p.precio2, p.precio3, p.precio4].filter(Boolean).map(x => `Bs ${fmt(x)}`).join(' · ') }}
+            </div>
           </div>
         </div>
       </div>
@@ -60,6 +87,63 @@
       <div v-if="buscando" class="loading-center" style="padding: 32px 0">
         <div class="spinner"></div>
       </div>
+
+      <!-- Panel de sugerencias / alternativas compatibles -->
+      <transition name="fade">
+        <div
+          v-if="productoConSugerencias && (cargandoAlternativas || alternativas.length > 0)"
+          class="sugerencias-panel"
+        >
+          <div class="sugerencias-header">
+            <div style="display:flex; align-items:center; gap:8px; min-width:0">
+              <Sparkles :size="16" style="color:#fbbf24; flex-shrink:0" />
+              <div style="min-width:0">
+                <div class="sugerencias-title">Alternativas compatibles</div>
+                <div class="sugerencias-sub">
+                  Para: <strong>{{ productoConSugerencias.nombre }}</strong>
+                  <span v-if="productoConSugerencias.stock === 0" class="badge badge-red" style="margin-left:6px">Agotado</span>
+                </div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" @click="cerrarSugerencias">
+              <X :size="14" />
+            </button>
+          </div>
+
+          <div v-if="cargandoAlternativas" class="sugerencias-loading">
+            <div class="spinner" style="width:16px;height:16px"></div>
+            <span>Buscando sugerencias...</span>
+          </div>
+
+          <div v-else class="sugerencias-grid">
+            <div v-for="alt in alternativas" :key="alt.id" class="sugerencia-card">
+              <img v-if="alt.imagen_url" :src="alt.imagen_url" :alt="alt.nombre" class="product-thumb" />
+              <div v-else class="product-thumb-placeholder">
+                <ImageOff :size="14" />
+              </div>
+              <div style="flex:1; min-width:0">
+                <div class="sugerencia-name">{{ alt.nombre }}</div>
+                <div class="sugerencia-meta">
+                  <span>{{ alt.codigo }}</span>
+                  <span :class="stockBadge(alt)" style="font-size:10px">
+                    {{ alt.stock === 0 ? 'Sin stock' : alt.stock + ' uds' }}
+                  </span>
+                </div>
+              </div>
+              <div style="display:flex; flex-direction:column; align-items:flex-end; gap:5px">
+                <span class="sugerencia-price">Bs {{ fmt(alt.precio1) }}</span>
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm"
+                  @click="agregarAlCarrito(alt)"
+                >
+                  <Plus :size="12" /> Agregar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </transition>
 
       <!-- Mensaje de éxito -->
       <transition name="fade">
@@ -262,14 +346,29 @@
 </template>
 
 <script setup>
-import { ref, onMounted, nextTick } from 'vue'
-import { Banknote, QrCode, CheckCircle, CheckCircle2, AlertTriangle, Check, Printer } from 'lucide-vue-next'
+import { ref, onMounted, onUnmounted, nextTick } from 'vue'
+import { useToast } from '@/composables/useToast'
+import {
+  Banknote,
+  QrCode,
+  CheckCircle,
+  CheckCircle2,
+  AlertTriangle,
+  Check,
+  Printer,
+  Search,
+  Sparkles,
+  ImageOff,
+  Plus,
+  X,
+} from 'lucide-vue-next'
 import { productos as productosApi } from '@/api/productos'
 import { useCarritoStore } from '@/stores/carrito'
 import { useCajaStore } from '@/stores/caja'
 
 const carrito = useCarritoStore()
 const cajaStore = useCajaStore()
+const toast = useToast()
 const query = ref('')
 const resultados = ref([])
 const buscando = ref(false)
@@ -281,8 +380,12 @@ const modalConfirmar = ref(false)
 const metodoPago = ref('efectivo')
 const errorConfirmar = ref('')
 const ventaCompletada = ref(null)
+const productoConSugerencias = ref(null)
+const alternativas = ref([])
+const cargandoAlternativas = ref(false)
 
 let buscarTimer = null
+const alternativasCache = new Map()
 
 function fmt(n) {
   return Number(n || 0).toFixed(2)
@@ -295,19 +398,67 @@ function stockBadge(p) {
 
 async function buscar() {
   if (buscarTimer) clearTimeout(buscarTimer)
-  if (!query.value.trim()) { resultados.value = []; return }
+  if (!query.value.trim()) {
+    resultados.value = []
+    return
+  }
   buscarTimer = setTimeout(async () => {
     buscando.value = true
     try {
-      const res = await productosApi.listar({ buscar: query.value, limit: 10 })
+      const res = await productosApi.listar({ buscar: query.value, limit: 12 })
       resultados.value = res.data
       indiceSeleccionado.value = 0
+      const primeroConAlt = res.data.find(p => p.stock === 0 && p.alternativa_ids?.length)
+        || res.data.find(p => p.alternativa_ids?.length)
+      if (primeroConAlt) {
+        cargarAlternativasPara(primeroConAlt)
+      }
     } catch (e) {
       resultados.value = []
     } finally {
       buscando.value = false
     }
   }, 200)
+}
+
+function moverSeleccion(delta) {
+  if (resultados.value.length === 0) return
+  const next = (indiceSeleccionado.value + delta + resultados.value.length) % resultados.value.length
+  indiceSeleccionado.value = next
+  const actual = resultados.value[next]
+  if (actual?.alternativa_ids?.length) {
+    cargarAlternativasPara(actual)
+  }
+}
+
+async function cargarAlternativasPara(producto, forzar = false) {
+  if (!producto?.id) return
+  if (!forzar && !producto.alternativa_ids?.length) return
+  if (productoConSugerencias.value?.id === producto.id && alternativas.value.length > 0 && !forzar) {
+    return
+  }
+
+  productoConSugerencias.value = producto
+  if (alternativasCache.has(producto.id) && !forzar) {
+    alternativas.value = alternativasCache.get(producto.id)
+    return
+  }
+
+  cargandoAlternativas.value = true
+  try {
+    const res = await productosApi.alternativas(producto.id)
+    alternativas.value = res.data || []
+    alternativasCache.set(producto.id, alternativas.value)
+  } catch (e) {
+    alternativas.value = []
+  } finally {
+    cargandoAlternativas.value = false
+  }
+}
+
+function cerrarSugerencias() {
+  productoConSugerencias.value = null
+  alternativas.value = []
 }
 
 function seleccionarPrimero() {
@@ -320,7 +471,10 @@ async function agregarAlCarrito(producto) {
   mensajeError.value = ''
   try {
     await carrito.agregarItem(producto, 1)
-    mensajeExito.value = `✅ ${producto.nombre} agregado`
+    mensajeExito.value = `Agregado: ${producto.nombre}`
+    if (producto.stock === 0 && producto.alternativa_ids?.length) {
+      cargarAlternativasPara(producto)
+    }
     query.value = ''
     resultados.value = []
     setTimeout(() => { mensajeExito.value = '' }, 2000)
@@ -364,41 +518,80 @@ function abrirConfirmar() {
 async function confirmarVenta() {
   if (!metodoPago.value) return
   errorConfirmar.value = ''
+  const itemsSnapshot = carrito.items.map(i => ({
+    nombre: i.nombre,
+    cantidad: i.cantidad,
+    precio_unitario: i.precio_unitario,
+    subtotal: i.cantidad * i.precio_unitario,
+  }))
   try {
     const resultado = await carrito.confirmarVenta(metodoPago.value)
     modalConfirmar.value = false
-    ventaCompletada.value = resultado
+    ventaCompletada.value = { ...resultado, itemsSnapshot }
+    toast.success(`Venta #${resultado.venta.id} registrada`)
   } catch (e) {
     errorConfirmar.value = e.message
+    toast.error(e.message)
   }
 }
 
 function imprimirTicket(datos) {
-  const items = carrito.items.length > 0
-    ? carrito.items
-    : []  // venta ya confirmada, usamos datos del resultado
+  const items = datos.itemsSnapshot || []
+  const filasItems = items.length > 0
+    ? items.map(i => `
+        <div class="item">
+          <div class="item-name">${i.nombre}</div>
+          <div class="row"><span>${i.cantidad} x Bs ${fmt(i.precio_unitario)}</span><span>Bs ${fmt(i.subtotal)}</span></div>
+        </div>
+      `).join('')
+    : ''
   const lineas = datos.recibo
-    ? `<p style="font-family:monospace; font-size:11px; color:#aaa">Recibo: ${datos.recibo.codigo_qr}</p>` : ''
+    ? `<p style="font-family:monospace; font-size:11px; color:#555; text-align:center">Recibo: ${datos.recibo.codigo_qr}</p>` : ''
   const html = `
     <html><head><title>Ticket #${datos.venta.id}</title><style>
-      body { font-family: monospace; font-size: 13px; max-width: 300px; margin: auto; padding: 16px }
-      h2 { text-align:center; margin:0 0 4px } hr { border:1px dashed #ccc }
-      .row { display:flex; justify-content:space-between }
+      body { font-family: monospace; font-size: 12px; max-width: 300px; margin: auto; padding: 14px }
+      h2 { text-align:center; margin:0 0 4px } hr { border:none; border-top:1px dashed #666; margin:8px 0 }
+      .row { display:flex; justify-content:space-between; gap:8px }
+      .item { margin: 5px 0 }
+      .item-name { font-weight: bold }
       .total { font-size:16px; font-weight:bold; border-top:2px solid #000; margin-top:8px; padding-top:8px }
     </style></head><body>
-      <h2>⚡ TRUENO MOTORS</h2>
+      <h2>TRUENO MOTORS</h2>
       <p style="text-align:center;margin:0 0 8px">Uyuni, Bolivia · ${new Date().toLocaleString('es-BO')}</p>
       <hr/>
-      <div class="row"><b>Venta #${datos.venta.id}</b><span>${datos.venta.metodo_pago}</span></div>
+      <div class="row"><b>Venta #${datos.venta.id}</b><span>${String(datos.venta.metodo_pago).toUpperCase()}</span></div>
+      ${filasItems ? `<hr/>${filasItems}` : ''}
       <hr/>
       ${lineas}
       <div class="row total"><span>TOTAL</span><span>Bs ${Number(datos.venta.total).toFixed(2)}</span></div>
-      <p style="text-align:center;margin-top:16px;font-size:11px">¡Gracias por su compra!</p>
+      <p style="text-align:center;margin-top:14px;font-size:11px">Gracias por su compra</p>
     </body></html>`
-  const w = window.open('', '_blank', 'width=340,height=500')
+  const w = window.open('', '_blank', 'width=340,height=520')
+  if (!w) {
+    toast.warning('Permite ventanas emergentes para imprimir el ticket')
+    return
+  }
   w.document.write(html)
   w.document.close()
   w.print()
+}
+
+function handleShortcuts(e) {
+  if (e.key === 'F2') {
+    e.preventDefault()
+    focusBusqueda()
+  } else if (e.key === 'F8') {
+    if (cajaStore.abierta && carrito.items.length > 0 && !modalConfirmar.value && !ventaCompletada.value) {
+      e.preventDefault()
+      abrirConfirmar()
+    }
+  } else if (e.key === 'Escape') {
+    if (modalConfirmar.value) modalConfirmar.value = false
+    else if (ventaCompletada.value) {
+      ventaCompletada.value = null
+      focusBusqueda()
+    }
+  }
 }
 
 function focusBusqueda() {
@@ -407,6 +600,10 @@ function focusBusqueda() {
 
 onMounted(() => {
   focusBusqueda()
+  window.addEventListener('keydown', handleShortcuts)
+})
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleShortcuts)
 })
 </script>
 
@@ -447,7 +644,7 @@ onMounted(() => {
 }
 .cart-tab:hover { background: var(--color-border); }
 .cart-tab.active {
-  background: rgba(108,99,255,0.15);
+  background: rgba(46, 204, 64, 0.14);
   border-color: var(--color-accent);
   color: var(--color-accent-2);
   box-shadow: 0 0 0 1px var(--color-accent);
@@ -492,6 +689,18 @@ onMounted(() => {
   overflow: hidden;
 }
 
+.pos-search-container {
+  position: relative;
+}
+.pos-search-icon {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-accent);
+  pointer-events: none;
+}
+
 .resultados-lista {
   display: flex;
   flex-direction: column;
@@ -504,13 +713,101 @@ onMounted(() => {
   padding: 10px 14px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: 10px;
   cursor: pointer;
   transition: all 0.12s;
 }
 .resultado-item:hover, .resultado-selected {
   border-color: var(--color-accent);
-  background: rgba(108,99,255,0.08);
+  background: rgba(46, 204, 64, 0.08);
+}
+.resultado-agotado {
+  border-left: 3px solid var(--color-danger);
+}
+.resultado-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--color-muted);
+  margin-top: 2px;
+  flex-wrap: wrap;
+}
+.resultado-cat {
+  opacity: 0.85;
+}
+.sug-trigger {
+  border: none;
+  cursor: pointer;
+  padding: 1px 7px;
+  font-size: 10px;
+}
+
+.sugerencias-panel {
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.06);
+}
+.sugerencias-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.sugerencias-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fbbf24;
+}
+.sugerencias-sub {
+  font-size: 11px;
+  color: var(--color-muted);
+}
+.sugerencias-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--color-muted);
+  padding: 8px 0;
+}
+.sugerencias-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+.sugerencia-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+.sugerencia-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sugerencia-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--color-muted);
+  margin-top: 3px;
+}
+.sugerencia-price {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-accent-2);
 }
 
 .carrito-lista {
@@ -623,5 +920,16 @@ onMounted(() => {
   border-color: var(--color-success);
   background: rgba(34,197,94,0.1);
   color: var(--color-success);
+}
+
+@media (max-width: 960px) {
+  .pos-wrapper {
+    grid-template-columns: 1fr;
+    height: auto;
+    overflow: visible;
+  }
+  .pos-right {
+    min-height: 360px;
+  }
 }
 </style>

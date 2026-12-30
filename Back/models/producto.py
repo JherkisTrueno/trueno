@@ -5,8 +5,10 @@ from sqlalchemy import (
     DateTime,
     Enum,
     Float,
+    ForeignKey,
     Integer,
     String,
+    Table,
     Text,
 )
 from sqlalchemy.orm import relationship
@@ -14,6 +16,14 @@ from sqlalchemy.sql import func
 import enum
 
 from database import Base
+
+
+producto_alternativas = Table(
+    "producto_alternativas",
+    Base.metadata,
+    Column("producto_id", Integer, ForeignKey("productos.id", ondelete="CASCADE"), primary_key=True),
+    Column("alternativa_id", Integer, ForeignKey("productos.id", ondelete="CASCADE"), primary_key=True),
+)
 
 
 class UbicacionProducto(enum.Enum):
@@ -50,6 +60,13 @@ class Producto(Base):
     ventas_sin_stock = Column(Integer, nullable=False, default=0)
 
     movimientos = relationship("MovimientoInventario", back_populates="producto")
+    alternativas = relationship(
+        "Producto",
+        secondary=producto_alternativas,
+        primaryjoin=id == producto_alternativas.c.producto_id,
+        secondaryjoin=id == producto_alternativas.c.alternativa_id,
+        lazy="selectin",
+    )
 
     ubicacion = Column(
         Enum(UbicacionProducto),

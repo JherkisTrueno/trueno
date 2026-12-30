@@ -15,7 +15,10 @@
             {{ cajaStore.abierta ? 'ABIERTA' : 'CERRADA' }}
           </div>
         </div>
-        <button v-if="cajaStore.abierta" class="btn btn-danger btn-sm" @click="modalCerrarCaja = true" style="margin:0">Cerrar Caja</button>
+        <div v-if="cajaStore.abierta" style="display:flex; gap:8px; flex-wrap:wrap">
+          <button class="btn btn-secondary btn-sm" @click="abrirModalRetiro" style="margin:0">Registrar Retiro</button>
+          <button class="btn btn-danger btn-sm" @click="modalCerrarCaja = true" style="margin:0">Cerrar Caja</button>
+        </div>
         <button v-else class="btn btn-primary btn-sm" @click="modalAbrirCaja = true" style="margin:0">Abrir Turno</button>
       </div>
     </div>
@@ -74,16 +77,16 @@
       <!-- Alertas activas -->
       <div v-if="alertasStore.totalStockBajo > 0 || alertasStore.totalSinStock > 0" style="margin: 24px 0 0">
         <div class="section-header">
-          <span class="section-title">🚨 Alertas Activas</span>
+          <span class="section-title">Alertas Activas</span>
         </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px;">
           <!-- Stock bajo -->
           <div v-if="alertasStore.stockBajo.length" class="card">
             <div class="section-header">
               <span class="section-title" style="font-size:13px; color: var(--color-warning)">
-                ⚠️ Stock Bajo ({{ alertasStore.totalStockBajo }})
+                Stock Bajo ({{ alertasStore.totalStockBajo }})
               </span>
-              <router-link to="/productos" class="btn btn-ghost btn-sm">Ver todos →</router-link>
+              <router-link to="/productos?stock=bajo" class="btn btn-ghost btn-sm">Ver todos →</router-link>
             </div>
             <div v-for="p in alertasStore.stockBajo.slice(0,5)" :key="p.id" class="alert-row">
               <span class="alert-row-name">{{ p.nombre }}</span>
@@ -94,9 +97,9 @@
           <div v-if="alertasStore.ventasSinStock.length" class="card">
             <div class="section-header">
               <span class="section-title" style="font-size:13px; color: var(--color-danger)">
-                🔴 Vendidos sin Stock ({{ alertasStore.totalSinStock }})
+                Vendidos sin Stock ({{ alertasStore.totalSinStock }})
               </span>
-              <router-link to="/productos" class="btn btn-ghost btn-sm">Ver todos →</router-link>
+              <router-link to="/productos?stock=cero" class="btn btn-ghost btn-sm">Ver todos →</router-link>
             </div>
             <div v-for="p in alertasStore.ventasSinStock.slice(0,5)" :key="p.id" class="alert-row">
               <span class="alert-row-name">{{ p.nombre }}</span>
@@ -107,10 +110,10 @@
       </div>
 
       <!-- Métodos de pago + Top ventas -->
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 24px;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-top: 24px;">
         <!-- Métodos de pago -->
         <div class="card">
-          <div class="section-title" style="margin-bottom: 16px">💳 Métodos de Pago (histórico)</div>
+          <div class="section-title" style="margin-bottom: 16px">Métodos de Pago (histórico)</div>
           <div v-if="metodoPago.length === 0" class="empty-state" style="padding: 24px">
             <div class="empty-state-text">Sin datos</div>
           </div>
@@ -129,7 +132,7 @@
 
         <!-- Top productos -->
         <div class="card">
-          <div class="section-title" style="margin-bottom: 16px">🏆 Top Productos (últimos 30 días)</div>
+          <div class="section-title" style="margin-bottom: 16px">Top Productos (últimos 30 días)</div>
           <div v-if="topProductos.length === 0" class="empty-state" style="padding: 24px">
             <div class="empty-state-text">Sin datos de ventas</div>
           </div>
@@ -145,7 +148,75 @@
           </div>
         </div>
       </div>
+      <!-- Retiros / Gastos de efectivo del mes (para cuadre con cuaderno) -->
+      <div class="card" style="margin-top: 20px">
+        <div class="section-header" style="margin-bottom: 12px; flex-wrap:wrap; gap:8px">
+          <div>
+            <span class="section-title">Retiros y Gastos de Caja (últimos 30 días)</span>
+            <div style="font-size:11px; color:var(--color-muted)">
+              Salidas de efectivo para casa, uso personal o tienda · Total: <strong style="color:var(--color-warning)">Bs {{ fmt(retirosResumen.total_retiros) }}</strong>
+            </div>
+          </div>
+          <button v-if="cajaStore.abierta" class="btn btn-secondary btn-sm" @click="abrirModalRetiro">+ Registrar Retiro</button>
+        </div>
+        <div v-if="retirosResumen.retiros.length === 0" class="empty-state" style="padding: 18px">
+          <div class="empty-state-text">Sin retiros registrados en los últimos 30 días</div>
+        </div>
+        <div v-else class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Categoría</th>
+                <th>Motivo</th>
+                <th style="text-align:right">Monto</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="r in retirosResumen.retiros.slice(0, 10)" :key="r.id">
+                <td style="font-size:12px; white-space:nowrap">{{ fmtFechaRetiro(r.fecha) }}</td>
+                <td><span class="badge badge-amber" style="text-transform:capitalize">{{ r.categoria }}</span></td>
+                <td>{{ r.motivo }}</td>
+                <td style="text-align:right; font-weight:700; color:var(--color-warning)">− Bs {{ fmt(r.monto) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </template>
+
+    <!-- Modal Registrar Retiro -->
+    <div v-if="modalRetiro" class="modal-backdrop" @click.self="modalRetiro=false">
+      <div class="modal">
+        <h3 style="margin-top:0">Registrar Retiro / Gasto de Caja</h3>
+        <p style="font-size:12px; color:var(--color-muted); margin-bottom:16px">
+          Se descontará del efectivo esperado al cerrar el turno y quedará guardado para tu cuadre de fin de mes.
+        </p>
+        <div class="form-group">
+          <label class="form-label">Monto (Bs)</label>
+          <input type="number" v-model.number="retiroForm.monto" min="0.5" step="0.5" class="input" autofocus />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Categoría</label>
+          <select v-model="retiroForm.categoria" class="input">
+            <option value="personal">Personal</option>
+            <option value="casa">Casa</option>
+            <option value="tienda">Gasto de tienda</option>
+            <option value="otro">Otro</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Motivo / Detalle</label>
+          <input type="text" v-model="retiroForm.motivo" class="input" placeholder="Ej: Pasajes, almuerzo, mercado..." />
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:20px">
+          <button class="btn btn-ghost" @click="modalRetiro=false">Cancelar</button>
+          <button class="btn btn-primary" @click="submitRetiro" :disabled="guardandoRetiro">
+            {{ guardandoRetiro ? 'Guardando...' : 'Guardar Retiro' }}
+          </button>
+        </div>
+      </div>
+    </div>
 
     <!-- Modal Abrir Caja -->
     <div v-if="modalAbrirCaja" class="modal-backdrop" @click.self="modalAbrirCaja=false">
@@ -180,13 +251,17 @@
             <span style="color:var(--color-muted)">Ingresos (Efectivo):</span>
             <span style="color:var(--color-success)">+ Bs {{ fmt(cajaStore.turno.ingresos_efectivo) }}</span>
           </div>
+          <div style="display:flex; justify-content:space-between; margin-bottom:8px">
+            <span style="color:var(--color-muted)">Retiros / Gastos:</span>
+            <span style="color:var(--color-warning)">− Bs {{ fmt(cajaStore.turno.retiros_efectivo || 0) }}</span>
+          </div>
           <div style="display:flex; justify-content:space-between; margin-top:12px; padding-top:12px; border-top:1px dashed var(--color-border); font-weight:bold; font-size:14px">
             <span>Efectivo Esperado en Cajón:</span>
             <span>Bs {{ fmt(cajaStore.turno.total_esperado_caja) }}</span>
           </div>
         </div>
 
-        <div style="font-size:11px; color:var(--color-muted); text-align:center; margin-bottom:16px; background:rgba(108,99,255,0.1); padding:8px; border-radius:6px">
+        <div style="font-size:11px; color:var(--color-muted); text-align:center; margin-bottom:16px; background:rgba(46,204,64,0.1); padding:8px; border-radius:6px">
           (Ventas por QR de hoy: Bs {{ fmt(cajaStore.turno.ingresos_qr) }})
         </div>
 
@@ -205,29 +280,88 @@ import { Banknote, QrCode } from 'lucide-vue-next'
 import { reportes as reportesApi } from '@/api/reportes'
 import { useAlertasStore } from '@/stores/alertas'
 import { useCajaStore } from '@/stores/caja'
+import { useToast } from '@/composables/useToast'
 
 const alertasStore = useAlertasStore()
 const cajaStore = useCajaStore()
+const toast = useToast()
 
 const cargando = ref(true)
 const datos = ref(null)
 const metodoPago = ref([])
 const topProductos = ref([])
+const retirosResumen = ref({ total_retiros: 0, cantidad: 0, retiros: [] })
+
+const modalRetiro = ref(false)
+const guardandoRetiro = ref(false)
+const retiroForm = ref({ monto: '', categoria: 'personal', motivo: '' })
+
+function abrirModalRetiro() {
+  retiroForm.value = { monto: '', categoria: 'personal', motivo: '' }
+  modalRetiro.value = true
+}
+
+function fmtFechaRetiro(f) {
+  return new Date(f).toLocaleString('es-BO', { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+}
+
+async function cargarRetiros() {
+  try {
+    const hoy = new Date()
+    const hace30 = new Date(hoy)
+    hace30.setDate(hace30.getDate() - 30)
+    const fmtDate = (d) => d.toISOString().split('T')[0]
+    retirosResumen.value = await cajaStore.listarRetiros({
+      fecha_desde: fmtDate(hace30),
+      fecha_hasta: fmtDate(hoy),
+    })
+  } catch {
+    retirosResumen.value = { total_retiros: 0, cantidad: 0, retiros: [] }
+  }
+}
+
+async function submitRetiro() {
+  if (!retiroForm.value.monto || retiroForm.value.monto <= 0) {
+    toast.error('Ingresa un monto mayor a 0.')
+    return
+  }
+  if (!retiroForm.value.motivo.trim()) {
+    toast.error('Escribe el motivo del retiro.')
+    return
+  }
+  guardandoRetiro.value = true
+  try {
+    await cajaStore.registrarRetiro(
+      Number(retiroForm.value.monto),
+      retiroForm.value.categoria,
+      retiroForm.value.motivo.trim()
+    )
+    toast.success('Retiro de caja registrado')
+    modalRetiro.value = false
+    await cargarRetiros()
+  } catch (e) {
+    toast.error(e.message)
+  } finally {
+    guardandoRetiro.value = false
+  }
+}
 
 const modalAbrirCaja = ref(false)
 const montoInicial = ref(0)
 const submitAbrirCaja = async () => {
   if (montoInicial.value < 0) {
-    alert("Error: El monto inicial no puede ser un valor negativo.")
+    toast.error('El monto inicial no puede ser un valor negativo.')
     return
   }
   await cajaStore.abrirCaja(montoInicial.value)
+  toast.success('Turno de caja abierto')
   modalAbrirCaja.value = false
 }
 
 const modalCerrarCaja = ref(false)
 const submitCerrarCaja = async () => {
   await cajaStore.cerrarCaja()
+  toast.info('Turno de caja cerrado')
   modalCerrarCaja.value = false
 }
 
@@ -255,6 +389,7 @@ async function cargar() {
     datos.value = r1.data
     metodoPago.value = r2.data || []
     topProductos.value = r3.data?.productos || []
+    await cargarRetiros()
   } catch (e) {
     console.error('Error cargando dashboard:', e)
   } finally {

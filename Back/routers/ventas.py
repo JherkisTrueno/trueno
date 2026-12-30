@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from database import get_db
+from core.security import get_current_user
+from models.usuario import Usuario
 from services.venta_service import (
     crear_venta_abierta,
     agregar_producto_a_venta,
@@ -44,17 +46,24 @@ def listar(
 
 
 @router.post("/abrir")
-def abrir_venta(db: Session = Depends(get_db)):
+def abrir_venta(
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user),
+):
     """
     Crea una nueva venta en estado 'abierta'.
     Luego agrégale productos y ciérrala para completar la transacción.
     """
     try:
         venta = crear_venta_abierta(db)
+        venta.usuario_id = current_user.id
+        venta.usuario_nombre = current_user.username
+        db.commit()
         return {
             "mensaje": "Venta abierta. Ahora agrega productos y ciérrala.",
             "venta_id": venta.id,
-            "estado": venta.estado.value
+            "estado": venta.estado.value,
+            "usuario_nombre": venta.usuario_nombre,
         }
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))

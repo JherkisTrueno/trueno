@@ -219,8 +219,241 @@ def cargar_config_catalogo_pdf() -> dict:
         return json.load(f)
 
 
+def _resolve_logo_path(logo_path: str) -> Path | None:
+    repo_root = Path(__file__).resolve().parent.parent.parent
+    candidate = Path(logo_path)
+    if candidate.is_file():
+        return candidate
+    rel = repo_root / logo_path
+    if rel.is_file():
+        return rel
+    fallback = repo_root / "Front" / "assets" / "img" / "trueno_nuevo.jpg"
+    return fallback if fallback.is_file() else None
+
+
+def _generar_catalogo_reportlab(
+    productos_por_categoria: dict[str, Iterable],
+    categorias: list[str],
+    cfg: dict,
+) -> bytes:
+    """Genera un catálogo A4 moderno con ReportLab (portada, logo, tarjetas y pie de página)."""
+    from io import BytesIO
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.utils import ImageReader
+    from reportlab.pdfgen import canvas
+
+    tienda = cfg.get("tienda", {})
+    pdf_cfg = cfg.get("pdf", {})
+    pal = cfg.get("colores", {})
+
+    c_bg = colors.HexColor(pal.get("bg", "#050705"))
+    c_surface = colors.HexColor(pal.get("surface", "#0c120d"))
+    c_surface2 = colors.HexColor(pal.get("surface2", "#121b14"))
+    c_border = colors.HexColor(pal.get("border", "#1e2e21"))
+    c_accent = colors.HexColor(pal.get("accent", "#39e62a"))
+    c_text = colors.HexColor(pal.get("text", "#eef3ef"))
+    c_muted = colors.HexColor(pal.get("muted", "#8ea392"))
+
+    moneda = pdf_cfg.get("moneda", "Bs")
+    titulo = pdf_cfg.get("titulo", "Catálogo de Productos")
+    fecha_gen = datetime.now().strftime("%d/%m/%Y %H:%M")
+    width, height = A4
+
+    buf = BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    c.setTitle(f"{tienda.get('nombre', 'Trueno Motors')} - {titulo}")
+
+    def draw_footer(page_num: int):
+        c.setStrokeColor(c_border)
+        c.setLineWidth(0.6)
+        c.line(28, 30, width - 28, 30)
+        c.setFillColor(c_muted)
+        c.setFont("Helvetica", 8)
+        c.drawString(28, 17, f"{tienda.get('nombre', 'Trueno Motors')} · {tienda.get('sucursal', '')}")
+        c.drawRightString(width - 28, 17, f"{fecha_gen} · Pág. {page_num}")
+
+    # Portada
+    page_num = 1
+    c.setFillColor(c_bg)
+    c.rect(0, 0, width, height, fill=1, stroke=0)
+
+    c.setFillColor(c_accent)
+    c.rect(0, height - 10, width, 10, fill=1, stroke=0)
+
+    logo_file = _resolve_logo_path(str(tienda.get("logo_path", "Front/assets/img/trueno_nuevo.jpg")))
+    if logo_file:
+        try:
+            c.drawImage(ImageReader(str(logo_file)), (width - 210) / 2, height - 290, width=210, height=210, preserveAspectRatio=True, mask="auto")
+        except Exception:
+            pass
+
+    c.setFillColor(c_text)
+    c.setFont("Helvetica-Bold", 26)
+    c.drawCentredString(width / 2, height - 340, titulo.upper())
+    c.setFillColor(c_accent)
+    c.setFont("Helvetica-Bold", 13)
+    c.drawCentredString(width / 2, height - 364, tienda.get("nombre", "TRUENO MOTORS"))
+
+    # Panel de información
+    px, py, pw, ph = 56, 210, width - 112, 200
+    c.setFillColor(c_surface)
+    c.setStrokeColor(c_border)
+    c.roundRect(px, py, pw, ph, 12, fill=1, stroke=1)
+
+    total_productos = sum(len(list(v)) for v in productos_por_categoria.values())
+    categorias_txt = ", ".join(categorias) if categorias else "General (todas)"
+
+    y = py + ph - 36
+    for label, val in [
+        ("Sucursal", tienda.get("sucursal", "-")),
+        ("Teléfono", tienda.get("telefono", "-")),
+        ("Dirección", tienda.get("direccion", "-")),
+        ("Categorías", _truncate(categorias_txt, 58)),
+        ("Total productos", str(total_productos)),
+    ]:
+        c.setFillColor(c_muted)
+        c.setFont("Helvetica-Bold", 10)
+        c.drawString(px + 24, y, f"{label}:")
+        c.setFillColor(c_text)
+        c.setFont("Helvetica", 10)
+        c.drawString(px + 125, y, str(val))
+        y -= 26
+
+    c.setFillColor(c_muted)
+    c.setFont("Helvetica-Oblique", 10)
+    c.drawCentredString(width / 2, py - 28, tienda.get("mensaje", "Repuestos y accesorios de confianza"))
+    draw_footer(page_num)
+
+    # Páginas de productos (2 columnas x 3 filas = 6 tarjetas grandes y legibles)
+    margin_x = 28
+    gap_x, gap_y = 14, 14
+    card_w = (width - margin_x * 2 - gap_x) / 2
+    card_h = 222
+    top_start = height - 88
+
+    def start_cat_page(cat_title: str):
+        nonlocal page_num
+        c.showPage()
+        page_num += 1
+        c.setFillColor(c_bg)
+        c.rect(0, 0, width, height, fill=1, stroke=0)
+        c.setFillColor(c_surface)
+        c.rect(0, height - 62, width, 62, fill=1, stroke=0)
+        c.setFillColor(c_accent)
+        c.rect(0, height - 64, width, 2, fill=1, stroke=0)
+        c.setFillColor(c_text)
+        c.setFont("Helvetica-Bold", 16)
+        c.drawString(margin_x, height - 38, _truncate(cat_title, 48))
+        draw_footer(page_num)
+
+    for categoria, items in productos_por_categoria.items():
+        items_list = list(items)
+        if not items_list:
+            continue
+        cat_name = categoria or "General"
+        items_list.sort(key=lambda p: 0 if getattr(p, "imagen_url", None) else 1)
+
+        start_cat_page(cat_name)
+        y_top = top_start
+        col = 0
+
+        for p in items_list:
+            if y_top - card_h < 42:
+                start_cat_page(f"{cat_name} · Continuación")
+                y_top = top_start
+                col = 0
+
+            x = margin_x + col * (card_w + gap_x)
+            y = y_top - card_h
+
+            # Tarjeta
+            c.setFillColor(c_surface)
+            c.setStrokeColor(c_border)
+            c.setLineWidth(0.8)
+            c.roundRect(x, y, card_w, card_h, 10, fill=1, stroke=1)
+
+            # Área imagen
+            img_h = 128
+            img_y = y + card_h - img_h - 10
+            c.setFillColor(c_surface2)
+            c.roundRect(x + 10, img_y, card_w - 20, img_h, 8, fill=1, stroke=0)
+
+            img_url = getattr(p, "imagen_url", None)
+            drawn = False
+            if img_url:
+                url_str = str(img_url).strip()
+                if url_str.startswith("/uploads/"):
+                    repo_root = Path(__file__).resolve().parent.parent
+                    img_path = repo_root / url_str.lstrip("/")
+                    if img_path.is_file():
+                        try:
+                            c.drawImage(
+                                ImageReader(str(img_path)),
+                                x + 14, img_y + 4,
+                                width=card_w - 28, height=img_h - 8,
+                                preserveAspectRatio=True, anchor="c", mask="auto",
+                            )
+                            drawn = True
+                        except Exception:
+                            drawn = False
+                elif url_str.startswith(("https://", "http://")):
+                    try:
+                        import requests
+                        r = requests.get(url_str, timeout=5)
+                        if r.status_code == 200 and r.content:
+                            c.drawImage(
+                                ImageReader(BytesIO(r.content)),
+                                x + 14, img_y + 4,
+                                width=card_w - 28, height=img_h - 8,
+                                preserveAspectRatio=True, anchor="c", mask="auto",
+                            )
+                            drawn = True
+                    except Exception:
+                        drawn = False
+            if not drawn:
+                c.setFillColor(c_muted)
+                c.setFont("Helvetica", 9)
+                c.drawCentredString(x + card_w / 2, img_y + img_h / 2 - 3, "Sin fotografía")
+
+            # Texto
+            nombre = _truncate(getattr(p, "nombre", "-"), 34)
+            codigo = _truncate(getattr(p, "codigo", "-"), 20)
+            precio = f"{float(getattr(p, 'precio1', 0.0)):.2f}"
+
+            c.setFillColor(c_text)
+            c.setFont("Helvetica-Bold", 11)
+            c.drawString(x + 12, y + 58, nombre)
+
+            c.setFillColor(c_muted)
+            c.setFont("Helvetica", 8.5)
+            c.drawString(x + 12, y + 42, f"Cód: {codigo}")
+
+            # Pill de precio
+            c.setFillColor(c_surface2)
+            c.setStrokeColor(c_accent)
+            c.setLineWidth(0.8)
+            c.roundRect(x + 12, y + 12, card_w - 24, 24, 6, fill=1, stroke=1)
+            c.setFillColor(c_accent)
+            c.setFont("Helvetica-Bold", 11)
+            c.drawString(x + 20, y + 20, f"{moneda} {precio}")
+
+            col += 1
+            if col == 2:
+                col = 0
+                y_top -= (card_h + gap_y)
+
+    c.save()
+    return buf.getvalue()
+
+
 def generar_catalogo_pdf(productos_por_categoria: dict[str, Iterable], categorias: list[str]) -> bytes:
     cfg = cargar_config_catalogo_pdf()
+    try:
+        import reportlab  # noqa: F401
+        return _generar_catalogo_reportlab(productos_por_categoria, categorias, cfg)
+    except ImportError:
+        pass
     tienda = cfg.get("tienda", {})
     pdf_cfg = cfg.get("pdf", {})
     pal = cfg.get("colores", {})

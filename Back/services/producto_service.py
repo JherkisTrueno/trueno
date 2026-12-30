@@ -5,7 +5,17 @@ from services.inventario_service import ingreso_stock, ajuste_stock
 from services.inventario_service import registrar_movimiento
 from models.movimiento import TipoMovimientoEnum
 from models.movimiento import MotivoMovimientoEnum
-from typing import Optional
+from typing import List, Optional
+
+
+def _resolver_alternativas(db: Session, producto_id: int | None, alternativa_ids: List[int]):
+    ids_limpios = list(dict.fromkeys(
+        alt_id for alt_id in alternativa_ids
+        if isinstance(alt_id, int) and alt_id != producto_id
+    ))
+    if not ids_limpios:
+        return []
+    return db.query(Producto).filter(Producto.id.in_(ids_limpios)).all()
 
 
 def crear_producto(
@@ -24,6 +34,7 @@ def crear_producto(
     descripcion: str | None = None,
     categoria: str | None = None,
     imagen_url: str | None = None,
+    alternativa_ids: Optional[List[int]] = None,
 ):
     # Validar que el código no exista
     existe = db.query(Producto).filter(Producto.codigo == codigo).first()
@@ -54,6 +65,9 @@ def crear_producto(
 
     db.add(producto)
     db.flush()  # para obtener producto.id antes del commit
+
+    if alternativa_ids is not None:
+        producto.alternativas = _resolver_alternativas(db, producto.id, alternativa_ids)
 
     if stock_inicial > 0:
         ingreso_stock(
@@ -158,13 +172,41 @@ def actualizar_producto(
             else UbicacionProducto.BODEGA
         )
 
+    alternativa_ids = producto_data.pop("alternativa_ids", None)
+
     for key, value in producto_data.items():
         if value is not None and hasattr(producto, key):
             setattr(producto, key, value)
 
+    if alternativa_ids is not None:
+        producto.alternativas = _resolver_alternativas(db, producto.id, alternativa_ids)
+
     db.commit()
     db.refresh(producto)
     return producto
+
+
+def obtener_alternativas(db: Session, producto_id: int):
+    producto = obtener_producto(db, producto_id)
+    if not producto:
+        raise Exception("Producto no encontrado")
+    return sorted(
+        [alt for alt in producto.alternativas if alt.activo],
+        key=lambda p: p.nombre.lower(),
+    )
+
+
+def actualizar_alternativas(db: Session, producto_id: int, alternativa_ids: List[int]):
+    producto = obtener_producto(db, producto_id)
+    if not producto:
+        raise Exception("Producto no encontrado")
+    producto.alternativas = _resolver_alternativas(db, producto.id, alternativa_ids)
+    db.commit()
+    db.refresh(producto)
+    return sorted(
+        [alt for alt in producto.alternativas if alt.activo],
+        key=lambda p: p.nombre.lower(),
+    )
 
 
 def descontinuar_producto(db: Session, producto_id: int):

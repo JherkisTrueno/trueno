@@ -4,8 +4,8 @@
     "description": "Sistema de inventario y ventas - Trueno Motors Uyuni",
     "start_url": "/",
     "display": "standalone",
-    "background_color": "#0f1117",
-    "theme_color": "#6c63ff",
+    "background_color": "#050705",
+    "theme_color": "#39e62a",
     "orientation": "any",
     "icons": [
         {

@@ -11,4 +11,10 @@ export const reportes = {
     porMetodoPago: () => client.get('/reportes/por-metodo-pago'),
     ingresosInventario: (fecha_inicio, fecha_fin) =>
         client.get('/reportes/ingresos-inventario', { params: { fecha_inicio, fecha_fin } }),
+    exportarVentasXlsx: (params = {}) =>
+        client.get('/reportes/exportar/ventas-xlsx', { params, responseType: 'blob' }),
+    exportarMovimientosXlsx: (params = {}) =>
+        client.get('/reportes/exportar/movimientos-xlsx', { params, responseType: 'blob' }),
+    exportarRespaldoJson: () =>
+        client.get('/reportes/exportar/respaldo-json', { responseType: 'blob' }),
 }

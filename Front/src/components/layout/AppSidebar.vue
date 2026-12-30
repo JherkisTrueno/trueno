@@ -1,12 +1,23 @@
 <template>
-  <aside class="sidebar">
+  <aside class="sidebar" :class="{ 'mobile-open': mobileOpen }">
     <!-- Logo -->
     <div class="sidebar-logo">
-      <img src="/assets/img/logo.jpeg" alt="Trueno Motors" class="logo-image" />
+      <div class="logo-frame">
+        <img src="/assets/img/trueno_nuevo.jpg" alt="Trueno Motors Uyuni" class="logo-image" />
+      </div>
       <div class="logo-text">
         <span class="logo-name">Trueno</span>
-        <span class="logo-sub">Motors</span>
+        <span class="logo-sub">Motors · Uyuni</span>
       </div>
+      <button type="button" class="sidebar-close-btn" aria-label="Cerrar menú" @click="$emit('close')">
+        <X :size="16" />
+      </button>
+    </div>
+
+    <!-- Estado de Caja visible desde cualquier pantalla -->
+    <div v-if="!cajaStore.cargando" class="sidebar-caja" :class="cajaStore.abierta ? 'abierta' : 'cerrada'">
+      <span class="caja-dot"></span>
+      <span>Caja {{ cajaStore.abierta ? 'abierta' : 'cerrada' }}</span>
     </div>
 
     <!-- Alertas globales -->
@@ -23,7 +34,13 @@
 
     <!-- Navigation -->
     <nav class="sidebar-nav">
-      <router-link v-for="item in navItems" :key="item.to" :to="item.to" class="nav-item">
+      <router-link
+        v-for="item in navItems"
+        :key="item.to"
+        :to="item.to"
+        class="nav-item"
+        @click="$emit('close')"
+      >
         <span class="nav-icon"><component :is="item.icon" :size="17" :stroke-width="1.8" /></span>
         <span class="nav-label">{{ item.label }}</span>
         <span v-if="item.badge && item.badge > 0" class="nav-badge">{{ item.badge }}</span>
@@ -32,16 +49,23 @@
 
     <!-- Footer -->
     <div class="sidebar-footer">
-      <div class="status-dot"></div>
-      <span>Sistema activo</span>
-      <img src="/assets/img/alex.jpeg" alt="Alex" class="owner-logo" />
+      <div class="sidebar-user">
+        <div class="status-dot"></div>
+        <span class="sidebar-username">{{ authStore.user?.username || 'usuario' }}</span>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm logout-btn" title="Cerrar sesión" @click="cerrarSesion">
+        Salir
+      </button>
     </div>
   </aside>
 </template>
 
 <script setup>
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAlertasStore } from '@/stores/alertas'
+import { useCajaStore } from '@/stores/caja'
+import { useAuthStore } from '@/stores/auth'
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -49,63 +73,136 @@ import {
   Images,
   BarChart3,
   DollarSign,
+  Users,
   AlertTriangle,
-  AlertCircle
+  AlertCircle,
+  X,
 } from 'lucide-vue-next'
 
-const alertasStore = useAlertasStore()
+defineProps({
+  mobileOpen: { type: Boolean, default: false },
+})
+defineEmits(['close'])
 
-const navItems = computed(() => [
-  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/pos',       icon: ShoppingCart,    label: 'Punto de Venta' },
-  { to: '/productos', icon: Package,          label: 'Productos' },
-  { to: '/catalogo', icon: Images,            label: 'Catálogo' },
-  { to: '/movimientos', icon: BarChart3,      label: 'Movimientos' },
-  { to: '/ventas',    icon: DollarSign,       label: 'Ventas', badge: 0 },
-])
+const router = useRouter()
+const alertasStore = useAlertasStore()
+const cajaStore = useCajaStore()
+const authStore = useAuthStore()
+
+function cerrarSesion() {
+  authStore.logout()
+  router.replace('/login')
+}
+
+const navItems = computed(() => {
+  const base = [
+    { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+    { to: '/pos',       icon: ShoppingCart,    label: 'Punto de Venta' },
+    { to: '/productos', icon: Package,          label: 'Productos' },
+    { to: '/catalogo', icon: Images,            label: 'Catálogo' },
+    { to: '/movimientos', icon: BarChart3,      label: 'Movimientos' },
+    { to: '/ventas',    icon: DollarSign,       label: 'Ventas', badge: 0 },
+  ]
+  if (authStore.user?.rol === 'admin') {
+    base.push({ to: '/usuarios', icon: Users, label: 'Usuarios' })
+  }
+  return base
+})
 </script>
 
 <style scoped>
 .sidebar {
-  width: 220px;
-  min-width: 220px;
-  background: var(--color-surface);
+  width: 232px;
+  min-width: 232px;
+  background: linear-gradient(180deg, #090e0a 0%, #070a08 100%);
   border-right: 1px solid var(--color-border);
   display: flex;
   flex-direction: column;
-  padding: 20px 12px;
+  padding: 18px 12px;
   gap: 8px;
 }
 
 .sidebar-logo {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 4px 8px 16px;
+  gap: 11px;
+  padding: 4px 6px 16px;
   border-bottom: 1px solid var(--color-border);
   margin-bottom: 8px;
 }
+.logo-frame {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #000;
+  border: 1px solid rgba(57, 230, 42, 0.45);
+  box-shadow: 0 0 14px rgba(57, 230, 42, 0.16);
+  flex-shrink: 0;
+}
 .logo-image {
-  width: 32px;
-  height: 32px;
-  border-radius: 6px;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
+  display: block;
 }
 .logo-name {
   display: block;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 800;
-  color: var(--color-accent);
-  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--color-chrome);
+  line-height: 1.05;
 }
 .logo-sub {
   display: block;
   font-size: 10px;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: var(--color-muted);
+  color: var(--color-accent-2);
 }
 
+.logo-text {
+  flex: 1;
+  min-width: 0;
+}
+.sidebar-close-btn {
+  display: none;
+  border: none;
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+  padding: 4px;
+}
+.sidebar-caja {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 2px;
+}
+.sidebar-caja.abierta {
+  background: rgba(34, 197, 94, 0.1);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.24);
+}
+.sidebar-caja.cerrada {
+  background: rgba(239, 68, 68, 0.1);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.24);
+}
+.caja-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
 .sidebar-alerts {
   display: flex;
   flex-direction: column;
@@ -157,9 +254,10 @@ const navItems = computed(() => [
   color: var(--color-text);
 }
 .nav-item.router-link-active {
-  background: rgba(46, 204, 64, 0.12);
-  color: var(--color-accent);
-  border: 1px solid rgba(46, 204, 64, 0.25);
+  background: rgba(46, 204, 64, 0.14);
+  color: var(--color-accent-2);
+  border: 1px solid rgba(46, 204, 64, 0.3);
+  font-weight: 600;
 }
 .nav-icon {
   display: flex;
@@ -182,18 +280,33 @@ const navItems = computed(() => [
 .sidebar-footer {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 10px 12px 4px;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 8px 4px;
   border-top: 1px solid var(--color-border);
   font-size: 11px;
   color: var(--color-muted);
 }
-.owner-logo {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  object-fit: cover;
-  margin-left: auto;
+.sidebar-user {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.sidebar-username {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text);
+  font-weight: 600;
+}
+.logout-btn {
+  padding: 4px 8px;
+  font-size: 11px;
+  color: var(--color-muted);
+}
+.logout-btn:hover {
+  color: var(--color-danger);
 }
 .status-dot {
   width: 6px;
@@ -206,5 +319,24 @@ const navItems = computed(() => [
 @keyframes pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.4; }
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 100;
+    transform: translateX(-100%);
+    transition: transform 0.22s ease;
+    box-shadow: 10px 0 32px rgba(0, 0, 0, 0.6);
+  }
+  .sidebar.mobile-open {
+    transform: translateX(0);
+  }
+  .sidebar-close-btn {
+    display: inline-flex;
+  }
 }
 </style>

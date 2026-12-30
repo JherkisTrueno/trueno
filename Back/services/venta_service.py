@@ -200,6 +200,8 @@ def cerrar_venta(db: Session, venta_id: int, metodo_pago: MetodoPagoEnum):
                     motivo=MotivoMovimientoEnum.venta,
                     cantidad=vp.cantidad,
                     referencia_id=venta.id,
+                    usuario_id=venta.usuario_id,
+                    usuario_nombre=venta.usuario_nombre,
                 )
 
                 total += vp.cantidad * vp.precio_unitario
@@ -256,6 +258,7 @@ def obtener_venta(db: Session, venta_id: int):
         "tipo": venta.tipo.value if venta.tipo else None,
         "metodo_pago": venta.metodo_pago.value if venta.metodo_pago else None,
         "estado": venta.estado.value,
+        "usuario_nombre": venta.usuario_nombre,
         "items": items,
     }
 
@@ -285,6 +288,7 @@ def listar_ventas(
             "tipo": v.tipo.value if v.tipo else None,
             "metodo_pago": v.metodo_pago.value if v.metodo_pago else None,
             "estado": v.estado.value,
+            "usuario_nombre": v.usuario_nombre,
         }
         for v in ventas
     ]

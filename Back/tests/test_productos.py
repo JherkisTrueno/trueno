@@ -213,3 +213,33 @@ class TestDescontinuarProducto:
         # Verificar
         producto = client.get(f"/productos/{producto_ejemplo['id']}").json()
         assert producto["activo"] is True
+
+    def test_alternativas_producto(self, client, producto_ejemplo):
+        """Debería guardar, ignorar auto-referencia y listar productos alternativos"""
+        alt = client.post("/productos/", json={
+            "codigo": "ALT-015",
+            "nombre": "Foco LED 15W",
+            "precio1": 45.0,
+            "stock_inicial": 3,
+        }).json()
+
+        put_res = client.put(
+            f"/productos/{producto_ejemplo['id']}/alternativas",
+            json={"alternativa_ids": [alt["id"], producto_ejemplo["id"], alt["id"]]},
+        )
+        assert put_res.status_code == 200
+        assert [p["id"] for p in put_res.json()] == [alt["id"]]
+
+        get_res = client.get(f"/productos/{producto_ejemplo['id']}/alternativas")
+        assert get_res.status_code == 200
+        assert [p["codigo"] for p in get_res.json()] == ["ALT-015"]
+
+        # También visible en alternativa_ids del producto principal
+        prod = client.get(f"/productos/{producto_ejemplo['id']}").json()
+        assert prod["alternativa_ids"] == [alt["id"]]
+
+        # Si la alternativa se descontinúa, no aparece en sugerencias activas
+        client.delete(f"/productos/{alt['id']}")
+        get_despues = client.get(f"/productos/{producto_ejemplo['id']}/alternativas")
+        assert get_despues.status_code == 200
+        assert get_despues.json() == []

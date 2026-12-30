@@ -38,5 +38,20 @@ export const useCajaStore = defineStore('caja', () => {
         }
     }
 
-    return { abierta, turno, cargando, checkEstado, abrirCaja, cerrarCaja }
+    async function registrarRetiro(monto, categoria, motivo) {
+        try {
+            const res = await client.post('/caja/retiros', { monto, categoria, motivo })
+            await checkEstado()
+            return res.data
+        } catch (e) {
+            throw new Error(e.response?.data?.detail || "Error al registrar el retiro")
+        }
+    }
+
+    async function listarRetiros(params = {}) {
+        const res = await client.get('/caja/retiros', { params })
+        return res.data
+    }
+
+    return { abierta, turno, cargando, checkEstado, abrirCaja, cerrarCaja, registrarRetiro, listarRetiros }
 })

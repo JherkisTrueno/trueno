@@ -8,8 +8,8 @@ export const catalogoPdfConfig = {
   },
   branding: {
     // Puedes cambiarlo por tu logo propio. Acepta ruta local del front o URL pública.
-    logoUrl: '/assets/img/logo.jpeg',
-    colorPrimario: [22, 163, 74],
+    logoUrl: '/assets/img/trueno_nuevo.jpg',
+    colorPrimario: [57, 230, 42],
   },
   pdf: {
     titulo: 'Catálogo de Productos',

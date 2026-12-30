@@ -1,11 +1,17 @@
+import os
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+# Evita que main.py intente conectarse a PostgreSQL al importar durante los tests
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+
+from core.security import get_current_user
 from database import Base, get_db
 from main import app
+from models.usuario import Usuario
 
 # ✅ Base de datos EN MEMORIA para tests (no afecta la real)
 SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"
@@ -39,7 +45,11 @@ def client(db_session):
         finally:
             db_session.close()
 
+    def override_get_user():
+        return Usuario(id=1, username="admin", nombre="Admin Test", password_hash="", rol="admin", activo=True)
+
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_current_user] = override_get_user
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

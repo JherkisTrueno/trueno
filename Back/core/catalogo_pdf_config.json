@@ -1,23 +1,23 @@
 {
   "tienda": {
-    "nombre": "TRUENO MOTORS",
+    "nombre": "TRUENO MOTORS UYUNI",
     "sucursal": "Uyuni - Bolivia",
-    "telefono": "+591 00000000",
-    "direccion": "Av. Principal #123",
+    "telefono": "+591 68393430",
+    "direccion": "Ayacucho / Quijarro s/n",
     "mensaje": "Repuestos y accesorios de confianza",
-    "logo_path": "Front/assets/img/logo.jpeg"
+    "logo_path": "Front/assets/img/trueno_nuevo.jpg"
   },
   "pdf": {
-    "titulo": "Catalogo de Productos",
+    "titulo": "Catálogo de Productos",
     "moneda": "Bs"
   },
   "colores": {
-    "bg": "#080c09",
-    "surface": "#0d1a0f",
-    "surface2": "#122115",
-    "border": "#1c3d22",
-    "accent": "#2ecc40",
-    "text": "#f0f4f0",
-    "muted": "#7da882"
+    "bg": "#050705",
+    "surface": "#0c120d",
+    "surface2": "#121b14",
+    "border": "#1e2e21",
+    "accent": "#39e62a",
+    "text": "#eef3ef",
+    "muted": "#8ea392"
   }
 }

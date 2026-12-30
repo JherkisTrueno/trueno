@@ -1,27 +1,33 @@
 <template>
   <div>
-    <div class="page-header">
+    <div class="page-header" style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap">
       <div>
-        <h1 class="page-title">💰 Historial de Ventas</h1>
+        <h1 class="page-title">Historial de Ventas</h1>
         <p class="page-subtitle">Todas las transacciones registradas</p>
       </div>
-      <button class="btn btn-secondary btn-sm" @click="exportarCSV">📥 Exportar CSV</button>
+      <div style="display:flex; gap:8px; flex-wrap:wrap">
+        <button class="btn btn-primary btn-sm" @click="exportarExcel" :disabled="exportando">
+          {{ exportando ? 'Generando...' : 'Exportar Excel' }}
+        </button>
+        <button class="btn btn-secondary btn-sm" @click="exportarCSV">CSV</button>
+        <button class="btn btn-ghost btn-sm" @click="exportarJSON" title="Respaldo técnico completo en JSON">JSON</button>
+      </div>
     </div>
 
     <!-- Filtros -->
     <div class="card" style="margin-bottom: 20px; padding: 14px 16px;">
-      <div style="display: grid; grid-template-columns: auto auto 1fr; gap: 12px; align-items: center;">
-        <input v-model="filtroDesde" type="date" class="input" style="width: 150px" @change="cargar" />
-        <input v-model="filtroHasta" type="date" class="input" style="width: 150px" @change="cargar" />
-        <div style="display:flex; gap:8px; justify-content:flex-end;">
-          <button class="btn btn-ghost btn-sm" @click="limpiarFiltros">✕ Limpiar filtros</button>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: center;">
+        <input v-model="filtroDesde" type="date" class="input" @change="cargar" />
+        <input v-model="filtroHasta" type="date" class="input" @change="cargar" />
+        <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+          <button class="btn btn-ghost btn-sm" @click="limpiarFiltros">Limpiar filtros</button>
           <button class="btn btn-secondary btn-sm" style="display:flex;align-items:center;gap:5px" @click="cargar"><RefreshCw :size="13" /> Actualizar</button>
         </div>
       </div>
     </div>
 
     <!-- Resumen rápido -->
-    <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:14px; margin-bottom: 20px">
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap:12px; margin-bottom: 20px">
       <div class="kpi-card accent" style="padding:12px 16px">
         <div class="kpi-label">Total ventas</div>
         <div style="font-size:22px; font-weight:800; color:var(--color-accent)">Bs {{ fmt(totalVendido) }}</div>
@@ -49,13 +55,14 @@
             <th>Método</th>
             <th>Tipo</th>
             <th>Estado</th>
+            <th>Usuario</th>
             <th>Acciones</th>
           </tr>
         </thead>
         <tbody>
           <tr v-if="ventas.length === 0">
-            <td colspan="7" class="empty-state">
-              <div class="empty-state-icon">💰</div>
+            <td colspan="8" class="empty-state">
+              <div class="empty-state-icon">—</div>
               <div class="empty-state-text">Sin ventas en el período seleccionado</div>
             </td>
           </tr>
@@ -82,6 +89,7 @@
             <td>
               <span class="badge" :class="estadoBadge(v.estado)">{{ v.estado }}</span>
             </td>
+            <td style="font-size:11px; color:var(--color-muted)">{{ v.usuario_nombre || '—' }}</td>
             <td>
               <div style="display:flex; gap:4px;" @click.stop>
                 <button class="btn btn-ghost btn-sm" @click="abrirDetalle(v.id)" title="Ver detalle"><Eye :size="14" /></button>
@@ -113,7 +121,7 @@
         <div v-if="detalleCargando" class="loading-center"><div class="spinner"></div></div>
         <template v-else-if="detalleData">
           <!-- Info principal -->
-          <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:12px; margin-bottom:16px">
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap:12px; margin-bottom:16px">
             <div class="kpi-card" style="padding:10px 14px">
               <div class="kpi-label">Total</div>
               <div style="font-size:20px; font-weight:800; color:var(--color-accent)">Bs {{ fmt(detalleData.total) }}</div>
@@ -210,6 +218,11 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useToast } from '@/composables/useToast'
+import { reportes as reportesApi } from '@/api/reportes'
+
+const toast = useToast()
+const exportando = ref(false)
 import { Banknote, QrCode, AlertTriangle, Check, Eye, Ban, Printer, RefreshCw } from 'lucide-vue-next'
 import { ventas as ventasApi } from '@/api/ventas'
 import { devoluciones as devolucionesApi } from '@/api/devoluciones'
@@ -280,7 +293,7 @@ async function abrirDetalle(id) {
     // guardar el objeto completo para poder imprimirlo
     modalDetalle.value = res.data
   } catch (e) {
-    alert('Error al cargar detalle: ' + e.message)
+    toast.error('Error al cargar detalle: ' + e.message)
     modalDetalle.value = null
   } finally {
     detalleCargando.value = false
@@ -329,9 +342,10 @@ async function anularVenta(v) {
   if (!confirm(`¿Anular la venta #${v.id} por Bs ${fmt(v.total)}? Esto devuelve el stock.`)) return
   try {
     await ventasApi.anular(v.id)
+    toast.warning(`Venta #${v.id} anulada y stock devuelto`)
     await cargar()
   } catch (e) {
-    alert(e.message)
+    toast.error(e.message)
   }
 }
 
@@ -355,20 +369,59 @@ async function confirmarDevolucion() {
   }
 }
 
-function exportarCSV() {
-  const headers = ['#', 'Fecha', 'Total (Bs)', 'Método', 'Tipo', 'Estado']
-  const rows = ventas.value.map(v => [
-    v.id, fmtFecha(v.fecha), Number(v.total).toFixed(2),
-    v.metodo_pago, v.tipo, v.estado
-  ])
-  const csv = [headers, ...rows].map(r => r.join(',')).join('\n')
-  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
+function _descargarBlob(blob, filename) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `ventas_${new Date().toISOString().slice(0, 10)}.csv`
+  a.download = filename
   a.click()
   URL.revokeObjectURL(url)
+}
+
+async function exportarExcel() {
+  exportando.value = true
+  try {
+    const params = {}
+    if (filtroDesde.value) params.fecha_desde = filtroDesde.value
+    if (filtroHasta.value) params.fecha_hasta = filtroHasta.value
+    const res = await reportesApi.exportarVentasXlsx(params)
+    const sufijo = `${filtroDesde.value || 'inicio'}_${filtroHasta.value || new Date().toISOString().slice(0, 10)}`
+    _descargarBlob(new Blob([res.data]), `ventas_${sufijo}.xlsx`)
+    toast.success('Excel de ventas descargado')
+  } catch (e) {
+    toast.error(e.message || 'No se pudo generar el Excel')
+  } finally {
+    exportando.value = false
+  }
+}
+
+async function exportarJSON() {
+  try {
+    const res = await reportesApi.exportarRespaldoJson()
+    _descargarBlob(new Blob([res.data], { type: 'application/json' }), `trueno_respaldo_${new Date().toISOString().slice(0, 10)}.json`)
+    toast.success('Respaldo JSON descargado')
+  } catch (e) {
+    toast.error(e.message || 'No se pudo generar el respaldo JSON')
+  }
+}
+
+function exportarCSV() {
+  const headers = ['#', 'Fecha', 'Total (Bs)', 'Método', 'Tipo', 'Estado']
+  const rows = ventas.value.map(v => [
+    v.id, `"${fmtFecha(v.fecha)}"`, Number(v.total).toFixed(2),
+    v.metodo_pago, v.tipo, v.estado
+  ])
+  const resumen = [
+    [],
+    ['RESUMEN', '', '', '', '', ''],
+    ['Total Efectivo (Bs)', totalEfectivo.value.toFixed(2)],
+    ['Total QR (Bs)', totalQr.value.toFixed(2)],
+    ['Total General (Bs)', totalVendido.value.toFixed(2)],
+  ]
+  const csv = [headers, ...rows, ...resumen].map(r => r.join(',')).join('\n')
+  const sufijo = `${filtroDesde.value || 'inicio'}_${filtroHasta.value || new Date().toISOString().slice(0, 10)}`
+  _descargarBlob(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }), `ventas_${sufijo}.csv`)
+  toast.success('CSV de ventas descargado')
 }
 
 function imprimirRecibo(venta) {

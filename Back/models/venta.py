@@ -1,4 +1,4 @@
-from sqlalchemy import CheckConstraint, Column, DateTime, Enum, Float, Integer, ForeignKey
+from sqlalchemy import CheckConstraint, Column, DateTime, Enum, Float, Integer, ForeignKey, String
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import enum
@@ -44,3 +44,5 @@ class Venta(Base):
     metodo_pago = Column(Enum(MetodoPagoEnum), nullable=True)
 
     estado = Column(Enum(EstadoVentaEnum), default=EstadoVentaEnum.abierta)
+    usuario_id = Column(Integer, ForeignKey("usuarios.id"), nullable=True)
+    usuario_nombre = Column(String(60), nullable=True)

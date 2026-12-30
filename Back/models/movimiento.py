@@ -1,4 +1,4 @@
-from sqlalchemy import CheckConstraint, Column, DateTime, Enum, ForeignKey, Integer
+from sqlalchemy import CheckConstraint, Column, DateTime, Enum, ForeignKey, Integer, String
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import enum
@@ -38,5 +38,7 @@ class MovimientoInventario(Base):
     cantidad = Column(Integer, nullable=False)
 
     referencia_id = Column(Integer, nullable=True)
+    usuario_id = Column(Integer, ForeignKey("usuarios.id"), nullable=True)
+    usuario_nombre = Column(String(60), nullable=True)
 
     fecha = Column(DateTime(timezone=True), server_default=func.now())

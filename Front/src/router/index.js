@@ -2,6 +2,12 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 const routes = [
     {
+        path: '/login',
+        name: 'Login',
+        component: () => import('@/views/LoginView.vue'),
+        meta: { title: 'Iniciar sesión', public: true }
+    },
+    {
         path: '/',
         component: () => import('@/components/layout/AppLayout.vue'),
         children: [
@@ -42,6 +48,12 @@ const routes = [
                 component: () => import('@/views/CatalogoView.vue'),
                 meta: { title: 'Catálogo' }
             },
+            {
+                path: 'usuarios',
+                name: 'Usuarios',
+                component: () => import('@/views/UsuariosView.vue'),
+                meta: { title: 'Usuarios', adminOnly: true }
+            },
         ]
     }
 ]
@@ -49,6 +61,27 @@ const routes = [
 const router = createRouter({
     history: createWebHistory(),
     routes
+})
+
+router.beforeEach((to) => {
+    const token = localStorage.getItem('trueno_token')
+    if (!to.meta.public && !token) {
+        return { path: '/login' }
+    }
+    if (to.path === '/login' && token) {
+        return { path: '/dashboard' }
+    }
+    if (to.meta.adminOnly) {
+        try {
+            const u = JSON.parse(localStorage.getItem('trueno_user') || 'null')
+            if (!u || u.rol !== 'admin') {
+                return { path: '/dashboard' }
+            }
+        } catch {
+            return { path: '/login' }
+        }
+    }
+    return true
 })
 
 router.afterEach((to) => {

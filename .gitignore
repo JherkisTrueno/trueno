@@ -223,3 +223,13 @@ Back/__pycache__/
 Back/.pytest_cache/
 Back/htmlcov/
 Back/.coverage
+Back/uploads/
+*.db
+*.sqlite
+*.sqlite3
+
+# Copias locales y exportaciones temporales
+TruenoUsando/
+ventas_*.csv
+movimientos_*.csv
+*.xlsx
