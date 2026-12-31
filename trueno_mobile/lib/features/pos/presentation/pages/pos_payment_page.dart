@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:trueno_mobile/core/theme/app_theme.dart';
+import 'package:trueno_mobile/features/catalog/presentation/providers/product_provider.dart';
 import 'package:trueno_mobile/features/pos/presentation/providers/pos_provider.dart';
 
 class PosPaymentPage extends StatefulWidget {
@@ -89,6 +92,11 @@ class _PosPaymentPageState extends State<PosPaymentPage> {
                                 final res = await pos.cerrarVenta(_metodo);
                                 if (!context.mounted) return;
                                 if (res != null) {
+                                  // Refrescar catálogo compartido para que catálogo,
+                                  // POS e inventario muestren el stock descontado.
+                                  unawaited(
+                                    context.read<ProductProvider>().cargarProductos(),
+                                  );
                                   context.go('/');
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(

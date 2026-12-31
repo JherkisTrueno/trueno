@@ -21,9 +21,12 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   @override
   void initState() {
     super.initState();
-    // Carga el producto por ID si no está ya seleccionado (evita loading infinito)
+    // Siempre refresca el producto al abrir el detalle para mostrar stock actualizado
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<ProductProvider>().cargarProductoPorId(widget.productoId);
+      context.read<ProductProvider>().cargarProductoPorId(
+        widget.productoId,
+        forceRefresh: true,
+      );
     });
   }
 

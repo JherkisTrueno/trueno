@@ -37,6 +37,9 @@ void main() async {
   runApp(const TruenoApp());
 }
 
+/// Navigator raíz para mostrar diálogos globales (p. ej. actualización) antes del login.
+final GlobalKey<NavigatorState> _appNavigatorKey = GlobalKey<NavigatorState>();
+
 class TruenoApp extends StatefulWidget {
   const TruenoApp({super.key});
 
@@ -88,9 +91,10 @@ class _TruenoAppState extends State<TruenoApp> with WidgetsBindingObserver {
 
   Future<void> _verificarActualizacion() async {
     final resultado = await _updateService.verificarActualizacion();
-    if (resultado.hayActualizacion && mounted) {
-      await UpdateDialog.mostrar(context, resultado);
-    }
+    if (!resultado.hayActualizacion) return;
+    final navContext = _appNavigatorKey.currentContext;
+    if (navContext == null || !navContext.mounted) return;
+    await UpdateDialog.mostrar(navContext, resultado);
   }
 
   @override
@@ -115,6 +119,7 @@ class _TruenoAppState extends State<TruenoApp> with WidgetsBindingObserver {
 
 /// Router con shell de navegación inferior (5 pestañas) + rutas a pantalla completa.
 final GoRouter _router = GoRouter(
+  navigatorKey: _appNavigatorKey,
   initialLocation: AppRoutes.login,
   refreshListenable: locator<AuthProvider>(),
   redirect: (context, state) {

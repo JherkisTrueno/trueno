@@ -6,6 +6,7 @@ from database import Base, SessionLocal, engine
 from core.db_migrations import asegurar_columnas_catalogo
 from core.security import ensure_initial_admin, get_current_user
 import os
+import time
 from pathlib import Path
 
 from routers import auth, productos, ventas, alertas, reportes, devoluciones, movimientos, caja, sistema, configuracion
@@ -98,31 +99,68 @@ app.include_router(sistema.router,       prefix="/sistema",       tags=["Sistema
 app.include_router(configuracion.router, prefix="/configuracion", tags=["Configuración"], dependencies=_auth_dep)
 
 
+_GITHUB_REPO = "JherkisTrueno/trueno"
+_github_version_cache: dict[str, object] = {"valor": "", "ultimo": "", "expira": 0.0}
+
+
+def _config_valor(clave_cfg: str, env_key: str) -> str:
+    """Lee un valor de configuración: BD > variable de entorno > '' (vacío)."""
+    try:
+        with SessionLocal() as db:
+            from models.configuracion import Configuracion
+
+            row = db.query(Configuracion).filter(Configuracion.clave == clave_cfg).first()
+            if row and row.valor is not None and str(row.valor).strip() != "":
+                return str(row.valor).strip()
+    except Exception:
+        pass
+    return os.getenv(env_key, "").strip()
+
+
+def _ultima_version_github() -> str:
+    """Detecta la última versión publicada en GitHub Releases (caché de 5 min)."""
+    ahora = time.time()
+    if ahora < float(_github_version_cache["expira"]):
+        return str(_github_version_cache["ultimo"] or _github_version_cache["valor"])
+    try:
+        import requests
+
+        r = requests.get(
+            f"https://api.github.com/repos/{_GITHUB_REPO}/releases/latest",
+            timeout=4,
+            headers={"Accept": "application/vnd.github+json", "User-Agent": "trueno-backend"},
+        )
+        r.raise_for_status()
+        tag = str(r.json().get("tag_name") or "").strip()
+        valor = tag[1:] if tag.lower().startswith("v") else tag
+        if valor:
+            _github_version_cache["ultimo"] = valor
+        _github_version_cache["valor"] = valor
+        _github_version_cache["expira"] = ahora + 300
+        return str(_github_version_cache["ultimo"] or "")
+    except Exception:
+        # Cachear el fallo brevemente y devolver la última versión conocida
+        _github_version_cache["expira"] = ahora + 60
+        return str(_github_version_cache["ultimo"] or "")
+
+
 @app.get("/app/version", tags=["Sistema"])
 def obtener_version_app():
-    """Endpoint público para que la app móvil detecte actualizaciones (incluso antes del login)."""
-    from database import SessionLocal
-    from models.configuracion import Configuracion
+    """Endpoint público para que la app móvil detecte actualizaciones (incluso antes del login).
 
-    def _get(clave_cfg: str, env_key: str, default: str = "") -> str:
-        env_val = os.getenv(env_key, "").strip()
-        try:
-            with SessionLocal() as db:
-                row = db.query(Configuracion).filter(Configuracion.clave == clave_cfg).first()
-                if row and row.valor is not None and str(row.valor).strip() != "":
-                    return str(row.valor).strip()
-        except Exception:
-            pass
-        return env_val or default
-
-    version_actual = _get("app_version_actual", "APP_VERSION_ACTUAL", "1.0.0")
-    version_minima = _get("app_version_minima", "APP_VERSION_MINIMA", "1.0.0")
-    url_descarga = _get(
-        "app_url_descarga",
-        "APP_URL_DESCARGA",
-        "https://github.com/JherkisTrueno/trueno/releases/latest",
+    Prioridad de configuración: BD > variable de entorno > última release de GitHub.
+    Así la app detecta automáticamente cada release publicada por CI sin configuración manual.
+    """
+    version_actual = _config_valor("app_version_actual", "APP_VERSION_ACTUAL")
+    if not version_actual:
+        version_actual = _ultima_version_github() or "1.0.0"
+    version_minima = _config_valor("app_version_minima", "APP_VERSION_MINIMA") or "1.0.0"
+    url_descarga = _config_valor("app_url_descarga", "APP_URL_DESCARGA") or (
+        f"https://github.com/{_GITHUB_REPO}/releases/latest/download/app-arm64-v8a-release.apk"
     )
-    obligatoria_raw = _get("app_actualizacion_obligatoria", "APP_ACTUALIZACION_OBLIGATORIA", "false")
+    obligatoria_raw = _config_valor(
+        "app_actualizacion_obligatoria", "APP_ACTUALIZACION_OBLIGATORIA"
+    )
     return {
         "version_actual": version_actual,
         "version_minima": version_minima,

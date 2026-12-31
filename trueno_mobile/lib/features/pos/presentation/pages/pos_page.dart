@@ -21,7 +21,6 @@ class PosPage extends StatefulWidget {
 class _PosPageState extends State<PosPage> {
   final _busquedaController = TextEditingController();
   String _query = '';
-  List<ProductEntity> _resultados = [];
   bool _buscando = false;
 
   PosProvider get _pos => context.read<PosProvider>();
@@ -44,8 +43,6 @@ class _PosPageState extends State<PosPage> {
     setState(() => _buscando = true);
     try {
       await _cat.cargarProductos(buscar: _query.isEmpty ? null : _query);
-      if (!mounted) return;
-      setState(() => _resultados = List.of(_cat.productos));
     } catch (_) {}
     if (mounted) setState(() => _buscando = false);
   }
@@ -114,6 +111,7 @@ class _PosPageState extends State<PosPage> {
 
   @override
   Widget build(BuildContext context) {
+    final resultados = context.watch<ProductProvider>().productos;
     return Scaffold(
       backgroundColor: AppTheme.surfaceDark,
       appBar: AppBar(
@@ -171,7 +169,7 @@ class _PosPageState extends State<PosPage> {
           Expanded(
             child: _buscando
                 ? const Center(child: CircularProgressIndicator())
-                : _resultados.isEmpty
+                : resultados.isEmpty
                     ? const Center(
                         child: Text(
                           'Sin resultados. Prueba sin acentos o escanea un código.',
@@ -179,9 +177,9 @@ class _PosPageState extends State<PosPage> {
                         ),
                       )
                     : ListView.builder(
-                        itemCount: _resultados.length,
+                        itemCount: resultados.length,
                         itemBuilder: (_, i) {
-                          final p = _resultados[i];
+                          final p = resultados[i];
                           return ListTile(
                             leading: ClipRRect(
                               borderRadius: BorderRadius.circular(8),
