@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trueno_mobile/core/services/update_service.dart';
 import 'package:trueno_mobile/core/theme/app_theme.dart';
@@ -59,9 +60,16 @@ class UpdateDialog {
                     _buildFilaVersion('Versión disponible', resultado.versionNueva!),
                   if (resultado.versionMinima != null)
                     _buildFilaVersion('Versión mínima', resultado.versionMinima!),
+                  if (resultado.urlDescarga != null && resultado.urlDescarga!.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    SelectableText(
+                      resultado.urlDescarga!,
+                      style: const TextStyle(color: AppTheme.info, fontSize: 11),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   Text(
-                    'Descarga el APK desde el enlace y reinstala la app.',
+                    'Copia el enlace, ábrelo en tu navegador, descarga el APK y reinstala la app.',
                     style: TextStyle(color: Colors.grey[500], fontSize: 12),
                   ),
                 ],
@@ -73,16 +81,27 @@ class UpdateDialog {
                     child: const Text('Más tarde', style: TextStyle(color: Colors.grey)),
                   ),
                 ElevatedButton.icon(
-                  onPressed: () {
-                    // TODO: Abrir url_descarga en el navegador del dispositivo
-                    // (usar url_launcher cuando se agregue la dependencia)
-                    Navigator.pop(ctx, true);
+                  onPressed: () async {
+                    final url = resultado.urlDescarga ??
+                        'https://github.com/JherkisTrueno/trueno/releases/latest';
+                    await Clipboard.setData(ClipboardData(text: url));
+                    if (ctx.mounted) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        const SnackBar(
+                          content: Text('Enlace copiado. Ábrelo en tu navegador para descargar el APK.'),
+                          backgroundColor: AppTheme.success,
+                        ),
+                      );
+                    }
+                    if (!esObligatoria && ctx.mounted) {
+                      Navigator.pop(ctx, true);
+                    }
                   },
-                  icon: const Icon(Icons.download),
-                  label: const Text('Descargar'),
+                  icon: const Icon(Icons.copy),
+                  label: const Text('Copiar enlace'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: esObligatoria ? Colors.orange : AppTheme.brandPrimary,
-                    foregroundColor: Colors.black,
+                    backgroundColor: esObligatoria ? AppTheme.warning : AppTheme.brandPrimary,
+                    foregroundColor: const Color(0xFF061508),
                   ),
                 ),
               ],

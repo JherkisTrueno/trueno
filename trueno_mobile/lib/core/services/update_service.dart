@@ -88,7 +88,7 @@ class UpdateService {
     try {
       final versionInstalada = await obtenerVersionInstalada();
 
-      final response = await _dio.get('/configuracion/version-app');
+      final response = await _dio.get('/app/version');
       final data = response.data as Map<String, dynamic>;
 
       final versionMinima = data['version_minima'] as String?;
