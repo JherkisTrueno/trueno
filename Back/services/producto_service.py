@@ -5,7 +5,19 @@ from services.inventario_service import ingreso_stock, ajuste_stock
 from services.inventario_service import registrar_movimiento
 from models.movimiento import TipoMovimientoEnum
 from models.movimiento import MotivoMovimientoEnum
+import unicodedata
 from typing import List, Optional
+
+
+def _normalizar_texto(texto: Optional[str]) -> str:
+    """Elimina acentos/diacríticos y convierte a minúsculas para búsquedas tolerantes."""
+    if not texto:
+        return ""
+    sin_acentos = "".join(
+        ch for ch in unicodedata.normalize("NFKD", texto)
+        if not unicodedata.combining(ch)
+    )
+    return sin_acentos.lower().strip()
 
 
 def _resolver_alternativas(db: Session, producto_id: int | None, alternativa_ids: List[int]):
@@ -24,6 +36,7 @@ def crear_producto(
     codigo: str,
     nombre: str,
     precio1: float,
+    codigo_barras: str | None = None,
     precio2: float | None = None,
     precio3: float | None = None,
     precio4: float | None = None,
@@ -46,8 +59,15 @@ def crear_producto(
 
     ubicacion_enum = UbicacionProducto.TIENDA if ubicacion == "tienda" else UbicacionProducto.BODEGA
 
+    codigo_barras_limpio = (codigo_barras or "").strip() or None
+    if codigo_barras_limpio:
+        existe_cb = db.query(Producto).filter(Producto.codigo_barras == codigo_barras_limpio).first()
+        if existe_cb:
+            raise Exception(f"Ya existe un producto con el código de barras '{codigo_barras_limpio}'")
+
     producto = Producto(
         codigo=codigo,
+        codigo_barras=codigo_barras_limpio,
         nombre=nombre,
         descripcion=descripcion,
         categoria=categoria,
@@ -105,14 +125,6 @@ def listar_productos(
     if solo_activos:
         query = query.filter(Producto.activo == True)
 
-    if buscar:
-        query = query.filter(
-            or_(
-                Producto.nombre.ilike(f"%{buscar}%"),
-                Producto.codigo.ilike(f"%{buscar}%")
-            )
-        )
-
     if categoria:
         query = query.filter(Producto.categoria.ilike(categoria.strip()))
 
@@ -121,6 +133,22 @@ def listar_productos(
             Producto.imagen_url.isnot(None),
             Producto.imagen_url != ""
         )
+
+    if buscar and buscar.strip():
+        needle = _normalizar_texto(buscar)
+        tokens = [t for t in needle.split() if t]
+        # Búsqueda tolerante a acentos y mayúsculas en nombre, código interno, código de barras y categoría
+        todos = query.order_by(Producto.nombre).all()
+        filtrados = [
+            p for p in todos
+            if all(
+                tok in _normalizar_texto(
+                    f"{p.nombre} {p.codigo} {p.codigo_barras or ''} {p.categoria or ''}"
+                )
+                for tok in tokens
+            )
+        ]
+        return filtrados[skip:skip + limit]
 
     return query.order_by(Producto.nombre).offset(skip).limit(limit).all()
 
@@ -143,7 +171,17 @@ def obtener_producto(db: Session, producto_id: int):
 
 
 def obtener_producto_por_codigo(db: Session, codigo: str):
-    return db.query(Producto).filter(Producto.codigo == codigo).first()
+    valor = (codigo or "").strip()
+    if not valor:
+        return None
+    # Busca primero por código de barras exacto, luego por código interno (sin distinguir mayúsculas)
+    producto = db.query(Producto).filter(
+        or_(
+            Producto.codigo_barras == valor,
+            Producto.codigo.ilike(valor),
+        )
+    ).first()
+    return producto
 
 
 def actualizar_producto(
@@ -161,6 +199,15 @@ def actualizar_producto(
         existe = db.query(Producto).filter(Producto.codigo == nuevo_codigo).first()
         if existe:
             raise Exception(f"Ya existe otro producto con el código '{nuevo_codigo}'")
+
+    if "codigo_barras" in producto_data:
+        cb_raw = producto_data["codigo_barras"]
+        cb_limpio = (cb_raw or "").strip() or None
+        if cb_limpio and cb_limpio != producto.codigo_barras:
+            existe_cb = db.query(Producto).filter(Producto.codigo_barras == cb_limpio).first()
+            if existe_cb:
+                raise Exception(f"Ya existe otro producto con el código de barras '{cb_limpio}'")
+        producto_data["codigo_barras"] = cb_limpio
 
     # Convertir ubicacion string a enum si viene en los datos
     if "ubicacion" in producto_data and producto_data["ubicacion"]:

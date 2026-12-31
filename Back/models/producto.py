@@ -44,6 +44,7 @@ class Producto(Base):
     id = Column(Integer, primary_key=True, index=True)
 
     codigo = Column(String(50), unique=True, nullable=False, index=True)
+    codigo_barras = Column(String(80), unique=True, nullable=True, index=True)
     nombre = Column(String(150), nullable=False)
     descripcion = Column(Text, nullable=True)
     categoria = Column(String(80), nullable=True, index=True)

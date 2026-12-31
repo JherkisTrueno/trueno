@@ -243,3 +243,34 @@ class TestDescontinuarProducto:
         get_despues = client.get(f"/productos/{producto_ejemplo['id']}/alternativas")
         assert get_despues.status_code == 200
         assert get_despues.json() == []
+
+    def test_codigo_barras_y_busqueda_sin_acentos(self, client):
+        """Debería buscar por código de barras/interno e ignorar acentos en búsquedas"""
+        res = client.post("/productos/", json={
+            "codigo": "VAL-01",
+            "codigo_barras": "7751234567890",
+            "nombre": "Válvula de Admisión",
+            "categoria": "Iluminación",
+            "precio1": 35.0,
+            "stock_inicial": 4,
+        })
+        assert res.status_code == 200
+        assert res.json()["codigo_barras"] == "7751234567890"
+
+        # Buscar por código de barras
+        por_cb = client.get("/productos/codigo/7751234567890")
+        assert por_cb.status_code == 200
+        assert por_cb.json()["codigo"] == "VAL-01"
+
+        # Buscar por código interno en minúsculas
+        por_int = client.get("/productos/codigo/val-01")
+        assert por_int.status_code == 200
+        assert por_int.json()["nombre"] == "Válvula de Admisión"
+
+        # Búsqueda sin acentos y con acentos deben dar el mismo resultado
+        r1 = client.get("/productos/", params={"buscar": "valvula admision"})
+        r2 = client.get("/productos/", params={"buscar": "Válvula Admisión"})
+        assert r1.status_code == 200 and len(r1.json()) == 1
+        assert r2.status_code == 200 and len(r2.json()) == 1
+        assert r1.json()[0]["codigo"] == "VAL-01"
+

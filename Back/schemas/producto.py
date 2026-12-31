@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class ProductoCreate(BaseModel):
     codigo: str = Field(..., min_length=1, max_length=50)
+    codigo_barras: Optional[str] = Field(None, max_length=80)
     nombre: str = Field(..., min_length=1, max_length=150)
     descripcion: Optional[str] = None
     categoria: Optional[str] = Field(None, min_length=1, max_length=80)
@@ -23,6 +24,7 @@ class ProductoCreate(BaseModel):
 
 class ProductoUpdate(BaseModel):
     codigo: Optional[str] = Field(None, min_length=1, max_length=50)
+    codigo_barras: Optional[str] = Field(None, max_length=80)
     nombre: Optional[str] = Field(None, min_length=1, max_length=150)
     descripcion: Optional[str] = None
     categoria: Optional[str] = Field(None, min_length=1, max_length=80)
@@ -44,6 +46,7 @@ class AlternativasUpdate(BaseModel):
 class ProductoResponse(BaseModel):
     id: int
     codigo: str
+    codigo_barras: Optional[str] = None
     nombre: str
     descripcion: Optional[str]
     categoria: Optional[str]
@@ -69,6 +72,7 @@ class ProductoResponse(BaseModel):
         data = {
             "id": obj.id,
             "codigo": obj.codigo,
+            "codigo_barras": getattr(obj, "codigo_barras", None),
             "nombre": obj.nombre,
             "descripcion": obj.descripcion,
             "categoria": obj.categoria,

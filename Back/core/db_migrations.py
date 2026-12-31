@@ -15,6 +15,9 @@ def asegurar_columnas_catalogo(engine: Engine):
     columnas = {col["name"] for col in inspector.get_columns("productos")}
     pendientes = []
 
+    if "codigo_barras" not in columnas:
+        pendientes.append("ALTER TABLE productos ADD COLUMN codigo_barras VARCHAR(80)")
+
     if "categoria" not in columnas:
         pendientes.append("ALTER TABLE productos ADD COLUMN categoria VARCHAR(80)")
 
