@@ -18,3 +18,6 @@
 
 # local_auth (biometría)
 -keep class androidx.biometric.** { *; }
+
+# Play Core deferred components (no usados en APK directo)
+-dontwarn com.google.android.play.core.**
