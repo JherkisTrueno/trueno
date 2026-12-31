@@ -70,6 +70,7 @@ class ProductRepositoryImpl implements ProductRepository {
   @override
   Future<ProductEntity> crearProducto({
     required String codigo,
+    String? codigoBarras,
     required String nombre,
     String? descripcion,
     String? categoria,
@@ -87,6 +88,7 @@ class ProductRepositoryImpl implements ProductRepository {
     try {
       return await remoteDataSource.crearProducto(
         codigo: codigo,
+        codigoBarras: codigoBarras,
         nombre: nombre,
         descripcion: descripcion,
         categoria: categoria,
@@ -112,6 +114,7 @@ class ProductRepositoryImpl implements ProductRepository {
   Future<ProductEntity> actualizarProducto({
     required int id,
     String? codigo,
+    String? codigoBarras,
     String? nombre,
     String? descripcion,
     String? categoria,
@@ -129,6 +132,7 @@ class ProductRepositoryImpl implements ProductRepository {
       return await remoteDataSource.actualizarProducto(
         id: id,
         codigo: codigo,
+        codigoBarras: codigoBarras,
         nombre: nombre,
         descripcion: descripcion,
         categoria: categoria,

@@ -169,8 +169,8 @@ class ProductProvider extends ChangeNotifier {
 
   /// Carga un producto por su ID (para la pantalla de detalle).
   /// Si ya está seleccionado y coincide, no vuelve a pedirlo.
-  Future<void> cargarProductoPorId(int productoId) async {
-    if (_productoSeleccionado?.id == productoId) return;
+  Future<void> cargarProductoPorId(int productoId, {bool forceRefresh = false}) async {
+    if (!forceRefresh && _productoSeleccionado?.id == productoId) return;
     _setLoading(true);
     try {
       final producto = await repository.obtenerProducto(productoId);
@@ -194,6 +194,7 @@ class ProductProvider extends ChangeNotifier {
   /// Crea un nuevo producto. Retorna el producto creado o null si falló.
   Future<ProductEntity?> crearProducto({
     required String codigo,
+    String? codigoBarras,
     required String nombre,
     String? descripcion,
     String? categoria,
@@ -213,6 +214,7 @@ class ProductProvider extends ChangeNotifier {
     try {
       final producto = await repository.crearProducto(
         codigo: codigo,
+        codigoBarras: codigoBarras,
         nombre: nombre,
         descripcion: descripcion,
         categoria: categoria,

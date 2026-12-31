@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:trueno_mobile/core/constants/app_constants.dart';
 import 'package:trueno_mobile/core/theme/app_theme.dart';
+import 'package:trueno_mobile/core/utils/text_utils.dart';
 import 'package:trueno_mobile/features/catalog/domain/entities/product_entity.dart';
 import 'package:trueno_mobile/features/catalog/presentation/providers/product_provider.dart';
 import 'package:trueno_mobile/features/inventory/presentation/providers/inventory_provider.dart';
@@ -15,12 +16,16 @@ class InventoryPage extends StatefulWidget {
   State<InventoryPage> createState() => _InventoryPageState();
 }
 
-class _InventoryPageState extends State<InventoryPage> with SingleTickerProviderStateMixin {
+class _InventoryPageState extends State<InventoryPage>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  int _productoId = 0;
+  ProductEntity? _productoSeleccionado;
+  final _busquedaController = TextEditingController();
   final _cantidadController = TextEditingController(text: '1');
   String _motivo = 'compra';
   String _ubicacion = 'tienda';
+  List<ProductEntity> _sugerencias = [];
+  bool _mostrarSugerencias = false;
 
   InventoryProvider get _inv => context.read<InventoryProvider>();
   ProductProvider get _cat => context.read<ProductProvider>();
@@ -29,13 +34,116 @@ class _InventoryPageState extends State<InventoryPage> with SingleTickerProvider
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _cat.cargarProductos();
+    });
   }
 
   @override
   void dispose() {
     _tabController.dispose();
+    _busquedaController.dispose();
     _cantidadController.dispose();
     super.dispose();
+  }
+
+  void _filtrarSugerencias(String query) {
+    final q = query.trim();
+    if (q.isEmpty) {
+      setState(() {
+        _sugerencias = [];
+        _mostrarSugerencias = false;
+      });
+      return;
+    }
+    final matches = _cat.productos
+        .where(
+          (p) => coincideSinAcentos(
+            '${p.nombre} ${p.codigo} ${p.codigoBarras ?? ''} ${p.categoria ?? ''}',
+            q,
+          ),
+        )
+        .take(10)
+        .toList();
+    setState(() {
+      _sugerencias = matches;
+      _mostrarSugerencias = true;
+    });
+  }
+
+  void _seleccionarProducto(ProductEntity p) {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _productoSeleccionado = p;
+      _busquedaController.text = '${p.nombre} (${p.codigo})';
+      _sugerencias = [];
+      _mostrarSugerencias = false;
+      if (_tabController.index == 1) {
+        _cantidadController.text =
+            '${_ubicacion == 'tienda' ? p.stock : p.stockBodega}';
+      } else {
+        _cantidadController.text = '1';
+      }
+    });
+  }
+
+  Future<void> _escanearProducto() async {
+    final codigo = await EscanerCodigoBarrasModal.abrir(context);
+    if (codigo == null || codigo.isEmpty || !mounted) return;
+
+    final norm = codigo.trim().toLowerCase();
+    ProductEntity? encontrado;
+    for (final p in _cat.productos) {
+      if (p.codigo.toLowerCase() == norm ||
+          (p.codigoBarras ?? '').toLowerCase() == norm) {
+        encontrado = p;
+        break;
+      }
+    }
+
+    encontrado ??= await _cat.buscarPorCodigo(codigo.trim());
+
+    if (!mounted) return;
+    if (encontrado != null) {
+      _seleccionarProducto(encontrado);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Seleccionado: ${encontrado.nombre}'),
+          backgroundColor: AppTheme.success,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('No se encontró producto con código: $codigo'),
+          backgroundColor: AppTheme.warning,
+        ),
+      );
+    }
+  }
+
+  Future<void> _refrescarSeleccionado() async {
+    final sel = _productoSeleccionado;
+    if (sel == null) return;
+    await _cat.cargarProductos();
+    if (!mounted) return;
+    for (final p in _cat.productos) {
+      if (p.id == sel.id) {
+        setState(() => _productoSeleccionado = p);
+        break;
+      }
+    }
+  }
+
+  void _mostrarResultado(bool ok, String msgOk, String msgErr) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(ok ? msgOk : msgErr),
+        backgroundColor: ok ? AppTheme.success : AppTheme.danger,
+      ),
+    );
   }
 
   @override
@@ -49,7 +157,10 @@ class _InventoryPageState extends State<InventoryPage> with SingleTickerProvider
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            onPressed: () => setState(() {}),
+            onPressed: () async {
+              await _cat.cargarProductos();
+              await _refrescarSeleccionado();
+            },
             tooltip: 'Actualizar',
           ),
         ],
@@ -76,7 +187,7 @@ class _InventoryPageState extends State<InventoryPage> with SingleTickerProvider
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push(AppRoutes.productCreate),
         backgroundColor: AppTheme.brandPrimary,
-        foregroundColor: const Color(0xFF052E16),
+        foregroundColor: const Color(0xFF061508),
         icon: const Icon(Icons.add_box),
         label: const Text('Nuevo Producto'),
       ),
@@ -84,156 +195,281 @@ class _InventoryPageState extends State<InventoryPage> with SingleTickerProvider
   }
 
   Widget _buildIngresar() => _buildForm(
-    title: 'Ingresar Stock',
-    hintProducto: 'Buscar producto...',
-    onProductoSeleccionado: (id) => _productoId = id,
-    campos: [
-      _campoCantidad(),
-      _campoMotivo(),
-      _campoUbicacion(),
-    ],
-    accion: 'Ingresar',
-    onAccion: () async {
-      final ok = await _inv.ingresarStock(_productoId, int.tryParse(_cantidadController.text) ?? 1, _motivo, _ubicacion);
-      if (ok && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Stock ingresado')));
-        _cantidadController.text = '1';
-      }
-    },
-  );
+        campos: [
+          _campoCantidad(),
+          _campoMotivo(),
+          _campoUbicacion(),
+        ],
+        accion: 'Ingresar Stock',
+        onAccion: () async {
+          final p = _productoSeleccionado;
+          if (p == null) return;
+          final cant = int.tryParse(_cantidadController.text.trim()) ?? 0;
+          if (cant <= 0) {
+            _mostrarResultado(false, '', 'Ingresa una cantidad mayor a 0');
+            return;
+          }
+          final ok = await _inv.ingresarStock(p.id, cant, _motivo, _ubicacion);
+          _mostrarResultado(
+            ok,
+            'Stock ingresado (+$cant)',
+            _inv.error?.message ?? 'Error al ingresar stock',
+          );
+          if (ok) {
+            _cantidadController.text = '1';
+            await _refrescarSeleccionado();
+          }
+        },
+      );
 
   Widget _buildAjustar() => _buildForm(
-    title: 'Ajustar Stock',
-    hintProducto: 'Buscar producto...',
-    onProductoSeleccionado: (id) => _productoId = id,
-    campos: [
-      _campoCantidad(label: 'Nuevo stock real'),
-      _campoUbicacion(),
-    ],
-    accion: 'Ajustar',
-    onAccion: () async {
-      final ok = await _inv.ajustarStock(_productoId, int.tryParse(_cantidadController.text) ?? 0, _ubicacion);
-      if (ok && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Stock ajustado')));
-        _cantidadController.text = '1';
-      }
-    },
-  );
+        campos: [
+          _campoUbicacion(
+            onChange: (val) {
+              final p = _productoSeleccionado;
+              if (p != null) {
+                _cantidadController.text =
+                    '${val == 'tienda' ? p.stock : p.stockBodega}';
+              }
+            },
+          ),
+          _campoCantidad(label: 'Nuevo stock real'),
+        ],
+        accion: 'Guardar Ajuste',
+        onAccion: () async {
+          final p = _productoSeleccionado;
+          if (p == null) return;
+          final nuevo = int.tryParse(_cantidadController.text.trim());
+          if (nuevo == null || nuevo < 0) {
+            _mostrarResultado(false, '', 'El stock debe ser 0 o mayor');
+            return;
+          }
+          final ok = await _inv.ajustarStock(p.id, nuevo, _ubicacion);
+          _mostrarResultado(
+            ok,
+            'Stock ajustado a $nuevo uds',
+            _inv.error?.message ?? 'Error al ajustar stock',
+          );
+          if (ok) await _refrescarSeleccionado();
+        },
+      );
 
   Widget _buildMover() => _buildForm(
-    title: 'Mover Bodega → Tienda',
-    hintProducto: 'Buscar producto...',
-    onProductoSeleccionado: (id) => _productoId = id,
-    campos: [
-      _campoCantidad(),
-    ],
-    accion: 'Mover',
-    onAccion: () async {
-      final ok = await _inv.moverBodegaATienda(_productoId, int.tryParse(_cantidadController.text) ?? 1);
-      if (ok && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Stock movido')));
-        _cantidadController.text = '1';
-      }
-    },
-  );
-
-  /// Abre el modal de escaneo y selecciona el producto por su código.
-  Future<void> _escanearProducto(
-    ValueChanged<int> onProductoSeleccionado,
-  ) async {
-    final codigo = await EscanerCodigoBarrasModal.abrir(context);
-    if (codigo == null || !mounted) return;
-
-    // Si el producto ya está en la lista cargada, seleccionarlo directamente
-    final p = _cat.productos.firstWhereOrNull((x) => x.codigo == codigo);
-    if (p != null) {
-      onProductoSeleccionado(p.id);
-      return;
-    }
-
-    // Si no está en la lista, buscarlo por código en el backend
-    final producto = await _cat.buscarPorCodigo(codigo);
-    if (producto != null && mounted) {
-      onProductoSeleccionado(producto.id);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Producto seleccionado: ${producto.nombre}'),
-          backgroundColor: AppTheme.success,
-          duration: const Duration(seconds: 2),
-        ),
+        campos: [
+          _campoCantidad(label: 'Cantidad a mover a tienda'),
+        ],
+        accion: 'Mover a Tienda',
+        onAccion: () async {
+          final p = _productoSeleccionado;
+          if (p == null) return;
+          final cant = int.tryParse(_cantidadController.text.trim()) ?? 0;
+          if (cant <= 0) {
+            _mostrarResultado(false, '', 'Ingresa una cantidad mayor a 0');
+            return;
+          }
+          final ok = await _inv.moverBodegaATienda(p.id, cant);
+          _mostrarResultado(
+            ok,
+            'Se movieron $cant uds a tienda',
+            _inv.error?.message ?? 'Error al mover de bodega a tienda',
+          );
+          if (ok) {
+            _cantidadController.text = '1';
+            await _refrescarSeleccionado();
+          }
+        },
       );
-    } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('No se encontró producto con código: $codigo'),
-          backgroundColor: AppTheme.warning,
-        ),
-      );
-    }
-  }
 
   Widget _buildForm({
-    required String title,
-    required String hintProducto,
-    required ValueChanged<int> onProductoSeleccionado,
     required List<Widget> campos,
     required String accion,
     required VoidCallback onAccion,
   }) {
+    final sel = _productoSeleccionado;
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Campo de búsqueda/escaneo de producto
+          // Buscador con menú desplegable por coincidencia (tolerante a acentos)
           TextField(
+            controller: _busquedaController,
+            style: const TextStyle(color: AppTheme.textPrimary),
             decoration: InputDecoration(
-              hintText: hintProducto,
+              labelText: 'Buscar producto',
+              hintText: 'Nombre, código interno o barras...',
               prefixIcon: const Icon(Icons.search, color: AppTheme.brandPrimary),
-              suffixIcon: IconButton(
-                icon: const Icon(Icons.qr_code_scanner, color: AppTheme.brandPrimary),
-                tooltip: 'Escanear código de barras',
-                onPressed: () => _escanearProducto(onProductoSeleccionado),
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_busquedaController.text.isNotEmpty)
+                    IconButton(
+                      icon: const Icon(Icons.clear, size: 18),
+                      onPressed: () {
+                        setState(() {
+                          _busquedaController.clear();
+                          _productoSeleccionado = null;
+                          _sugerencias = [];
+                          _mostrarSugerencias = false;
+                        });
+                      },
+                    ),
+                  IconButton(
+                    icon: const Icon(Icons.qr_code_scanner, color: AppTheme.brandPrimary),
+                    tooltip: 'Escanear código de barras',
+                    onPressed: _escanearProducto,
+                  ),
+                ],
               ),
             ),
-            onSubmitted: (v) {
-              final p = _cat.productos.firstWhereOrNull((x) => x.codigo == v);
-              if (p != null) onProductoSeleccionado(p.id);
-            },
+            onChanged: _filtrarSugerencias,
           ),
-          const SizedBox(height: 24),
 
-          // Campos del formulario con espaciado generoso
-          for (var i = 0; i < campos.length; i++) ...[
-            campos[i],
-            if (i < campos.length - 1) const SizedBox(height: 20),
+          if (_mostrarSugerencias) ...[
+            const SizedBox(height: 6),
+            Container(
+              constraints: const BoxConstraints(maxHeight: 220),
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceElevated,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppTheme.borderStrong),
+              ),
+              child: _sugerencias.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: Text(
+                        'Sin coincidencias',
+                        style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+                      ),
+                    )
+                  : ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: _sugerencias.length,
+                      separatorBuilder: (_, __) =>
+                          const Divider(height: 1, color: AppTheme.borderSubtle),
+                      itemBuilder: (_, i) {
+                        final p = _sugerencias[i];
+                        return ListTile(
+                          dense: true,
+                          title: Text(
+                            p.nombre,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.textPrimary,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '${p.codigo}${p.codigoBarras != null ? ' · ${p.codigoBarras}' : ''}',
+                            style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                          ),
+                          trailing: Text(
+                            'T:${p.stock}  B:${p.stockBodega}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.brandAccent,
+                            ),
+                          ),
+                          onTap: () => _seleccionarProducto(p),
+                        );
+                      },
+                    ),
+            ),
           ],
 
-          const SizedBox(height: 32),
+          // Tarjeta del producto seleccionado
+          if (sel != null) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceContainer,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppTheme.brandPrimary.withValues(alpha: 0.4)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    sel.nombre,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      color: AppTheme.chrome,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Cód: ${sel.codigo}${sel.codigoBarras != null ? '  ·  Barras: ${sel.codigoBarras}' : ''}',
+                    style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      _stockChip('Tienda: ${sel.stock}', AppTheme.brandAccent),
+                      const SizedBox(width: 8),
+                      _stockChip('Bodega: ${sel.stockBodega}', AppTheme.info),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
 
-          // Botón de acción
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: ElevatedButton.icon(
-              onPressed: _productoId > 0 ? onAccion : null,
-              icon: const Icon(Icons.check_circle),
-              label: Text(accion),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.brandPrimary,
-                foregroundColor: const Color(0xFF052E16),
+          const SizedBox(height: 20),
+
+          for (var i = 0; i < campos.length; i++) ...[
+            campos[i],
+            if (i < campos.length - 1) const SizedBox(height: 16),
+          ],
+
+          const SizedBox(height: 26),
+
+          Consumer<InventoryProvider>(
+            builder: (_, inv, __) => SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton.icon(
+                onPressed: sel != null && !inv.isLoading ? onAccion : null,
+                icon: inv.isLoading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFF061508),
+                        ),
+                      )
+                    : const Icon(Icons.check_circle),
+                label: Text(accion),
               ),
             ),
           ),
-          if (_productoId == 0) ...[
-            const SizedBox(height: 12),
+
+          if (sel == null) ...[
+            const SizedBox(height: 10),
             const Text(
-              'Busca o escanea un producto primero',
+              'Busca o escanea un producto para continuar',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _stockChip(String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color),
       ),
     );
   }
@@ -268,7 +504,7 @@ class _InventoryPageState extends State<InventoryPage> with SingleTickerProvider
     );
   }
 
-  Widget _campoUbicacion() {
+  Widget _campoUbicacion({ValueChanged<String>? onChange}) {
     return DropdownButtonFormField<String>(
       initialValue: _ubicacion,
       dropdownColor: AppTheme.surfaceContainer,
@@ -281,16 +517,11 @@ class _InventoryPageState extends State<InventoryPage> with SingleTickerProvider
         DropdownMenuItem(value: 'tienda', child: Text('Tienda')),
         DropdownMenuItem(value: 'bodega', child: Text('Bodega')),
       ],
-      onChanged: (v) => setState(() => _ubicacion = v ?? 'tienda'),
+      onChanged: (v) {
+        final next = v ?? 'tienda';
+        setState(() => _ubicacion = next);
+        onChange?.call(next);
+      },
     );
-  }
-}
-
-extension FirstWhereOrNull<T> on List<ProductEntity> {
-  ProductEntity? firstWhereOrNull(bool Function(ProductEntity) test) {
-    for (final element in this) {
-      if (test(element)) return element;
-    }
-    return null;
   }
 }

@@ -33,90 +33,90 @@ class PosProvider extends ChangeNotifier {
   AppFailure? get error => _error;
   double get total => _total;
   bool get tieneItems => _items.isNotEmpty;
+  int get cantidadTotal => _items.fold(0, (sum, i) => sum + i.cantidad);
 
-  void _setLoading(bool v) { _isLoading = v; notifyListeners(); }
-  void _setError(AppFailure? e) { _error = e; notifyListeners(); }
+  void _setLoading(bool v) {
+    _isLoading = v;
+    notifyListeners();
+  }
+
+  void _setError(AppFailure? e) {
+    _error = e;
+    notifyListeners();
+  }
+
   void _recalcularTotal() {
     _total = _items.fold(0, (sum, i) => sum + i.subtotal);
     notifyListeners();
   }
 
-  Future<void> agregarProducto(ProductEntity producto, {int cantidad = 1, int precioNivel = 1}) async {
+  Future<void> agregarProducto(
+    ProductEntity producto, {
+    int cantidad = 1,
+    int precioNivel = 1,
+  }) async {
     final precio = _obtenerPrecio(producto, precioNivel);
-    if (precio == null) {
+    if (precio == null || precio <= 0) {
       _setError(const ValidationFailure(message: 'Producto sin precio válido'));
       return;
     }
 
-    // Si ya existe, incrementar cantidad
     final existente = _items.firstWhereOrNull(
       (i) => i.productoId == producto.id && i.precioNivel == precioNivel,
     );
 
     if (existente != null) {
-      _items = _items.map((i) =>
-        i.productoId == producto.id && i.precioNivel == precioNivel
-            ? i.copyWith(cantidad: i.cantidad + cantidad)
-            : i,
-      ).toList();
+      _items = _items
+          .map(
+            (i) => i.productoId == producto.id && i.precioNivel == precioNivel
+                ? i.copyWith(cantidad: i.cantidad + cantidad)
+                : i,
+          )
+          .toList();
     } else {
-      _items.add(CartItemEntity(
-        productoId: producto.id,
-        nombre: producto.nombre,
-        codigo: producto.codigo,
-        cantidad: cantidad,
-        precioUnitario: precio,
-        precioNivel: precioNivel,
-        precios: [
-          producto.precio1,
-          if (producto.precio2 != null) producto.precio2!,
-          if (producto.precio3 != null) producto.precio3!,
-          if (producto.precio4 != null) producto.precio4!,
-        ].where((p) => p > 0).toList(),
-        stock: producto.stock,
-      ),);
+      _items = [
+        ..._items,
+        CartItemEntity(
+          productoId: producto.id,
+          nombre: producto.nombre,
+          codigo: producto.codigo,
+          cantidad: cantidad,
+          precioUnitario: precio,
+          precioNivel: precioNivel,
+          precios: [
+            producto.precio1,
+            if (producto.precio2 != null) producto.precio2!,
+            if (producto.precio3 != null) producto.precio3!,
+            if (producto.precio4 != null) producto.precio4!,
+          ].where((p) => p > 0).toList(),
+          stock: producto.stock,
+        ),
+      ];
     }
-
-    _ventaId ??= await _abrirVentaSiEsNecesario();
-    try {
-      await agregarProductoUseCase(_ventaId!, CartItemEntity(
-        productoId: producto.id,
-        nombre: producto.nombre,
-        codigo: producto.codigo,
-        cantidad: cantidad,
-        precioUnitario: precio,
-        precioNivel: precioNivel,
-        precios: [],
-        stock: producto.stock,
-      ),);
-    } catch (_) {}
 
     _recalcularTotal();
   }
 
   double? _obtenerPrecio(ProductEntity p, int nivel) {
     switch (nivel) {
-      case 1: return p.precio1;
-      case 2: return p.precio2;
-      case 3: return p.precio3;
-      case 4: return p.precio4;
-      default: return p.precio1;
-    }
-  }
-
-  Future<int> _abrirVentaSiEsNecesario() async {
-    if (_ventaId != null) return _ventaId!;
-    try {
-      final id = await abrirVentaUseCase();
-      _ventaId = id;
-      return id;
-    } catch (_) {
-      return 0;
+      case 1:
+        return p.precio1;
+      case 2:
+        return p.precio2;
+      case 3:
+        return p.precio3;
+      case 4:
+        return p.precio4;
+      default:
+        return p.precio1;
     }
   }
 
   void quitarItem(int productoId, {int precioNivel = 1}) {
-    _items.removeWhere((i) => i.productoId == productoId && i.precioNivel == precioNivel);
+    _items = List.of(_items)
+      ..removeWhere(
+        (i) => i.productoId == productoId && i.precioNivel == precioNivel,
+      );
     _recalcularTotal();
   }
 
@@ -125,11 +125,13 @@ class PosProvider extends ChangeNotifier {
       quitarItem(productoId, precioNivel: precioNivel);
       return;
     }
-    _items = _items.map((i) =>
-      i.productoId == productoId && i.precioNivel == precioNivel
-          ? i.copyWith(cantidad: nuevaCantidad)
-          : i,
-    ).toList();
+    _items = _items
+        .map(
+          (i) => i.productoId == productoId && i.precioNivel == precioNivel
+              ? i.copyWith(cantidad: nuevaCantidad)
+              : i,
+        )
+        .toList();
     _recalcularTotal();
   }
 
@@ -152,16 +154,38 @@ class PosProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Sincroniza el carrito actual con el backend y cierra la venta de forma atómica.
   Future<Map<String, dynamic>?> cerrarVenta(String metodoPago) async {
-    if (_items.isEmpty || _ventaId == null) return null;
+    if (_items.isEmpty) return null;
     _setLoading(true);
     _setError(null);
     try {
-      final resultado = await repository.cerrarVenta(_ventaId!, metodoPago);
+      final ventaId = await abrirVentaUseCase();
+      _ventaId = ventaId;
+
+      for (final item in _items) {
+        await agregarProductoUseCase(ventaId, item);
+      }
+
+      final resultado = await repository.cerrarVenta(ventaId, metodoPago);
       limpiarCarrito();
       return resultado;
     } on AppFailure catch (e) {
       _setError(e);
+      return null;
+    } on DioException catch (e) {
+      final inner = e.error;
+      if (inner is AppFailure) {
+        _setError(inner);
+      } else {
+        final detail = e.response?.data is Map
+            ? (e.response!.data as Map)['detail']?.toString()
+            : null;
+        _setError(ServerFailure(message: detail ?? 'No se pudo completar la venta'));
+      }
+      return null;
+    } catch (e) {
+      _setError(ServerFailure(message: 'Error al cobrar la venta: $e'));
       return null;
     } finally {
       _setLoading(false);

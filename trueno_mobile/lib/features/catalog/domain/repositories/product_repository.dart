@@ -24,6 +24,7 @@ abstract class ProductRepository {
   /// Crea un nuevo producto.
   Future<ProductEntity> crearProducto({
     required String codigo,
+    String? codigoBarras,
     required String nombre,
     String? descripcion,
     String? categoria,
@@ -43,6 +44,7 @@ abstract class ProductRepository {
   Future<ProductEntity> actualizarProducto({
     required int id,
     String? codigo,
+    String? codigoBarras,
     String? nombre,
     String? descripcion,
     String? categoria,

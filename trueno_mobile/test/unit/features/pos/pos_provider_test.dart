@@ -66,17 +66,16 @@ void main() {
       expect(provider.tieneItems, false);
     });
 
-    test('agregarProducto abre venta y agrega item al carrito', () async {
+    test('agregarProducto agrega item al carrito local sin abrir venta hasta cobrar', () async {
       final producto = crearProducto();
       await provider.agregarProducto(producto);
 
-      expect(provider.ventaId, 100);
+      expect(provider.ventaId, isNull);
       expect(provider.items.length, 1);
       expect(provider.items.first.productoId, 1);
       expect(provider.items.first.cantidad, 1);
       expect(provider.total, 25.0);
-      verify(() => mockRepository.abrirVenta()).called(1);
-      verify(() => mockRepository.agregarProducto(100, any())).called(1);
+      verifyNever(() => mockRepository.abrirVenta());
     });
 
     test('agregarProducto dos veces el mismo producto incrementa cantidad', () async {
@@ -125,7 +124,7 @@ void main() {
       expect(provider.total, 0.0);
     });
 
-    test('cerrVenta retorna resultado y limpia el carrito', () async {
+    test('cerrVenta abre venta, sincroniza items y limpia el carrito', () async {
       final producto = crearProducto();
       await provider.agregarProducto(producto);
 
@@ -134,6 +133,8 @@ void main() {
       expect(resultado, isNotNull);
       expect(resultado!['venta']['id'], 100);
       expect(provider.items, isEmpty);
+      verify(() => mockRepository.abrirVenta()).called(1);
+      verify(() => mockRepository.agregarProducto(100, any())).called(1);
       verify(() => mockRepository.cerrarVenta(100, 'efectivo')).called(1);
     });
 

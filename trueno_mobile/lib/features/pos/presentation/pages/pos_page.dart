@@ -5,11 +5,12 @@ import 'package:trueno_mobile/core/constants/app_constants.dart';
 import 'package:trueno_mobile/core/theme/app_theme.dart';
 import 'package:trueno_mobile/features/catalog/domain/entities/product_entity.dart';
 import 'package:trueno_mobile/features/catalog/presentation/providers/product_provider.dart';
+import 'package:trueno_mobile/features/pos/domain/entities/cart_item_entity.dart';
 import 'package:trueno_mobile/features/pos/presentation/providers/pos_provider.dart';
 import 'package:trueno_mobile/features/scanner/presentation/widgets/escaner_codigo_barras_modal.dart';
 
 /// Pantalla de Punto de Venta.
-/// Búsqueda de productos + escáner + carrito inferior + cobro.
+/// Búsqueda tolerante a acentos + escáner + carrito con stepper/edición rápida + cobro.
 class PosPage extends StatefulWidget {
   const PosPage({super.key});
 
@@ -39,20 +40,21 @@ class _PosPageState extends State<PosPage> {
   }
 
   Future<void> _buscarProductos() async {
-    setState(() { _buscando = true; });
+    if (!mounted) return;
+    setState(() => _buscando = true);
     try {
       await _cat.cargarProductos(buscar: _query.isEmpty ? null : _query);
-      setState(() { _resultados = List.of(_cat.productos); });
+      if (!mounted) return;
+      setState(() => _resultados = List.of(_cat.productos));
     } catch (_) {}
-    setState(() { _buscando = false; });
+    if (mounted) setState(() => _buscando = false);
   }
 
   void _onQueryChanged(String v) {
-    setState(() { _query = v; });
+    setState(() => _query = v);
     _buscarProductos();
   }
 
-  /// Escanea un código de barras (modal) y agrega el producto al carrito.
   Future<void> _escanearYAgregar() async {
     final codigo = await EscanerCodigoBarrasModal.abrir(context);
     if (codigo == null || codigo.isEmpty) return;
@@ -74,12 +76,40 @@ class _PosPageState extends State<PosPage> {
     await _pos.agregarProducto(p);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Agregado: ${p.nombre}'), duration: const Duration(seconds: 1)),
+        SnackBar(
+          content: Text('Agregado: ${p.nombre}'),
+          duration: const Duration(milliseconds: 900),
+        ),
       );
     }
-    setState(() { _query = ''; _resultados = []; });
-    _busquedaController.clear();
-    _buscarProductos();
+  }
+
+  Future<void> _editarCantidadDialog(CartItemEntity item) async {
+    final ctrl = TextEditingController(text: '${item.cantidad}');
+    final nueva = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surfaceElevated,
+        title: Text(item.nombre, style: const TextStyle(fontSize: 16, color: AppTheme.chrome)),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Cantidad'),
+          onSubmitted: (v) => Navigator.pop(ctx, int.tryParse(v.trim())),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, int.tryParse(ctrl.text.trim())),
+            child: const Text('Aplicar'),
+          ),
+        ],
+      ),
+    );
+    if (nueva != null && mounted) {
+      _pos.cambiarCantidad(item.productoId, nueva, precioNivel: item.precioNivel);
+    }
   }
 
   @override
@@ -106,17 +136,32 @@ class _PosPageState extends State<PosPage> {
             padding: const EdgeInsets.all(12),
             child: TextField(
               controller: _busquedaController,
-              autofocus: true,
               decoration: InputDecoration(
-                hintText: 'Nombre o código del producto...',
+                hintText: 'Nombre, código interno o barras...',
                 prefixIcon: const Icon(Icons.search, color: AppTheme.brandPrimary),
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.qr_code_scanner, color: AppTheme.brandPrimary),
-                  onPressed: _escanearYAgregar,
+                suffixIcon: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_query.isNotEmpty)
+                      IconButton(
+                        icon: const Icon(Icons.clear, size: 18),
+                        onPressed: () {
+                          _busquedaController.clear();
+                          _onQueryChanged('');
+                        },
+                      ),
+                    IconButton(
+                      icon: const Icon(Icons.qr_code_scanner, color: AppTheme.brandPrimary),
+                      onPressed: _escanearYAgregar,
+                    ),
+                  ],
                 ),
                 filled: true,
                 fillColor: AppTheme.surfaceDark,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide.none,
+                ),
               ),
               onChanged: _onQueryChanged,
             ),
@@ -127,59 +172,166 @@ class _PosPageState extends State<PosPage> {
             child: _buscando
                 ? const Center(child: CircularProgressIndicator())
                 : _resultados.isEmpty
-                    ? const Center(child: Text('Escribe para buscar o escanea un código', style: TextStyle(color: Colors.grey)))
+                    ? const Center(
+                        child: Text(
+                          'Sin resultados. Prueba sin acentos o escanea un código.',
+                          style: TextStyle(color: AppTheme.textSecondary),
+                        ),
+                      )
                     : ListView.builder(
                         itemCount: _resultados.length,
                         itemBuilder: (_, i) {
                           final p = _resultados[i];
                           return ListTile(
-                            leading: p.imagenUrl != null && p.imagenUrl!.isNotEmpty
-                                ? Image.network(p.imagenUrl!, width: 44, height: 44, fit: BoxFit.cover)
-                                : const Icon(Icons.inventory, size: 44),
-                            title: Text(p.nombre, style: const TextStyle(fontWeight: FontWeight.w600)),
-                            subtitle: Text('${p.codigo} · Bs ${p.precio1.toStringAsFixed(2)}'),
-                            trailing: Text(
-                              '${p.stock} uds',
-                              style: TextStyle(color: p.stock == 0 ? Colors.red : Colors.green),
+                            leading: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: p.imagenUrl != null && p.imagenUrl!.isNotEmpty
+                                  ? Image.network(
+                                      p.imagenUrl!,
+                                      width: 44,
+                                      height: 44,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) =>
+                                          const Icon(Icons.inventory_2, size: 36),
+                                    )
+                                  : const SizedBox(
+                                      width: 44,
+                                      height: 44,
+                                      child: Icon(Icons.inventory_2, color: AppTheme.textMuted),
+                                    ),
                             ),
-                            onTap: p.stock == 0 ? null : () => _agregarAlCarrito(p),
+                            title: Text(p.nombre, style: const TextStyle(fontWeight: FontWeight.w600)),
+                            subtitle: Text(
+                              '${p.codigo}${p.stockBodega > 0 ? ' · Bod: ${p.stockBodega}' : ''} · Bs ${p.precio1.toStringAsFixed(2)}',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            trailing: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: (p.stock == 0 ? AppTheme.danger : AppTheme.success)
+                                    .withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                p.stock == 0 ? 'Sin stock' : '${p.stock} uds',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: p.stock == 0 ? AppTheme.danger : AppTheme.success,
+                                ),
+                              ),
+                            ),
+                            onTap: () => _agregarAlCarrito(p),
                           );
                         },
                       ),
           ),
 
-          // Carrito inferior (solo si hay items)
+          // Carrito inferior con contador -, editable, + y quitar
           Consumer<PosProvider>(
             builder: (_, pos, __) {
               if (pos.items.isEmpty) return const SizedBox.shrink();
               return Container(
-                color: AppTheme.surfaceElevated,
-                padding: const EdgeInsets.all(12),
+                decoration: const BoxDecoration(
+                  color: AppTheme.surfaceElevated,
+                  border: Border(top: BorderSide(color: AppTheme.borderStrong)),
+                ),
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Lista de items del carrito
                     ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 150),
-                      child: ListView.builder(
+                      constraints: const BoxConstraints(maxHeight: 190),
+                      child: ListView.separated(
                         shrinkWrap: true,
                         itemCount: pos.items.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1, color: AppTheme.borderSubtle),
                         itemBuilder: (_, i) {
                           final item = pos.items[i];
-                          return ListTile(
-                            dense: true,
-                            title: Text(item.nombre, style: const TextStyle(fontSize: 13)),
-                            subtitle: Text('${item.cantidad} x Bs ${item.precioUnitario.toStringAsFixed(2)}'),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Row(
                               children: [
-                                Text(
-                                  'Bs ${item.subtotal.toStringAsFixed(2)}',
-                                  style: const TextStyle(fontWeight: FontWeight.w700, color: AppTheme.brandPrimary),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        item.nombre,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppTheme.textPrimary,
+                                        ),
+                                      ),
+                                      Text(
+                                        'Bs ${item.precioUnitario.toStringAsFixed(2)} c/u · Sub: Bs ${item.subtotal.toStringAsFixed(2)}',
+                                        style: const TextStyle(fontSize: 11, color: AppTheme.brandAccent),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                // Stepper compacto: -  [número editable]  +
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.surfaceContainer,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: AppTheme.borderSubtle),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      InkWell(
+                                        onTap: () => pos.cambiarCantidad(
+                                          item.productoId,
+                                          item.cantidad - 1,
+                                          precioNivel: item.precioNivel,
+                                        ),
+                                        child: const Padding(
+                                          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                          child: Icon(Icons.remove, size: 16, color: AppTheme.textPrimary),
+                                        ),
+                                      ),
+                                      InkWell(
+                                        onTap: () => _editarCantidadDialog(item),
+                                        child: Container(
+                                          constraints: const BoxConstraints(minWidth: 30),
+                                          alignment: Alignment.center,
+                                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                                          child: Text(
+                                            '${item.cantidad}',
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w800,
+                                              color: AppTheme.chrome,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      InkWell(
+                                        onTap: () => pos.cambiarCantidad(
+                                          item.productoId,
+                                          item.cantidad + 1,
+                                          precioNivel: item.precioNivel,
+                                        ),
+                                        child: const Padding(
+                                          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                          child: Icon(Icons.add, size: 16, color: AppTheme.brandPrimary),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                                 IconButton(
-                                  icon: const Icon(Icons.remove_circle, color: Colors.red, size: 18),
-                                  onPressed: () => pos.quitarItem(item.productoId, precioNivel: item.precioNivel),
+                                  icon: const Icon(Icons.delete_outline, color: AppTheme.danger, size: 19),
+                                  visualDensity: VisualDensity.compact,
+                                  tooltip: 'Quitar producto',
+                                  onPressed: () => pos.quitarItem(
+                                    item.productoId,
+                                    precioNivel: item.precioNivel,
+                                  ),
                                 ),
                               ],
                             ),
@@ -187,12 +339,22 @@ class _PosPageState extends State<PosPage> {
                         },
                       ),
                     ),
-                    const Divider(),
+                    const Divider(color: AppTheme.borderSubtle),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Total (${pos.items.length} items)', style: const TextStyle(fontWeight: FontWeight.w600)),
-                        Text('Bs ${pos.total.toStringAsFixed(2)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.brandPrimary)),
+                        Text(
+                          'Total (${pos.cantidadTotal} uds)',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        Text(
+                          'Bs ${pos.total.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.brandPrimary,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -203,15 +365,14 @@ class _PosPageState extends State<PosPage> {
                             onPressed: pos.total > 0 ? () => context.push(AppRoutes.posPago) : null,
                             icon: const Icon(Icons.payment),
                             label: const Text('Cobrar'),
-                            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.brandPrimary, foregroundColor: Colors.black),
                           ),
                         ),
                         const SizedBox(width: 8),
                         OutlinedButton.icon(
                           onPressed: () => pos.limpiarCarrito(),
-                          icon: const Icon(Icons.delete),
+                          icon: const Icon(Icons.delete_sweep),
                           label: const Text('Limpiar'),
-                          style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
+                          style: OutlinedButton.styleFrom(foregroundColor: AppTheme.danger),
                         ),
                       ],
                     ),

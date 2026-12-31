@@ -4,6 +4,7 @@ import 'package:trueno_mobile/core/constants/app_constants.dart';
 import 'package:trueno_mobile/core/theme/app_theme.dart';
 import 'package:trueno_mobile/features/catalog/domain/entities/product_entity.dart';
 import 'package:trueno_mobile/features/catalog/presentation/providers/product_provider.dart';
+import 'package:trueno_mobile/features/inventory/presentation/providers/inventory_provider.dart';
 import 'package:provider/provider.dart';
 
 /// Pantalla de detalle de un producto.
@@ -77,20 +78,42 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 ),
                 const SizedBox(height: 20),
 
-                // Código
-                Row(
+                // Códigos (interno + barras)
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 6,
                   children: [
-                    const Icon(Icons.label,
-                        size: 18, color: AppTheme.brandPrimary,),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Código: ${producto.codigo}',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.label, size: 18, color: AppTheme.brandPrimary),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Código interno: ${producto.codigo}',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
                     ),
+                    if (producto.codigoBarras != null && producto.codigoBarras!.isNotEmpty)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.qr_code, size: 18, color: AppTheme.info),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Barras: ${producto.codigoBarras}',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.info,
+                            ),
+                          ),
+                        ],
+                      ),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -265,25 +288,17 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   const SizedBox(height: 12),
                 ],
 
-                // Acciones
+                // Acciones reales de stock
                 Row(
                   children: [
                     Expanded(
                       child: ElevatedButton.icon(
-                        onPressed: () {
-                          // TODO: Navegar a ingreso de stock (fase H)
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                  'Ingreso de stock - próximamente',),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.inventory_2),
+                        onPressed: () => _mostrarDialogoIngreso(producto),
+                        icon: const Icon(Icons.add_box_outlined),
                         label: const Text('Ingresar Stock'),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.brandPrimary,
-                          foregroundColor: Colors.black,
+                          foregroundColor: const Color(0xFF061508),
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
@@ -294,20 +309,12 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: () {
-                          // TODO: Navegar a ajuste de stock (fase H)
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                  'Ajuste de stock - próximamente',),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.edit),
+                        onPressed: () => _mostrarDialogoAjuste(producto),
+                        icon: const Icon(Icons.tune),
                         label: const Text('Ajustar'),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: AppTheme.brandPrimary,
-                          side: const BorderSide(color: AppTheme.brandPrimary),
+                          foregroundColor: AppTheme.warning,
+                          side: const BorderSide(color: AppTheme.warning),
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
@@ -317,6 +324,21 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 10),
+                if (producto.stockBodega > 0)
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _mostrarDialogoMoverBodega(producto),
+                      icon: const Icon(Icons.swap_horiz),
+                      label: Text('Mover Bodega → Tienda (${producto.stockBodega} disp.)'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.info,
+                        side: const BorderSide(color: AppTheme.info),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 20),
 
                 // Fechas
@@ -429,6 +451,189 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         ],
       ),
     );
+  }
+
+  Future<void> _recargarProducto(int id) async {
+    await context.read<ProductProvider>().cargarProductoPorId(id, forceRefresh: true);
+    if (!mounted) return;
+    await context.read<ProductProvider>().cargarProductos(soloActivos: false);
+  }
+
+  Future<void> _mostrarDialogoIngreso(ProductEntity producto) async {
+    final cantCtrl = TextEditingController(text: '1');
+    String motivo = 'compra';
+    String ubicacion = 'tienda';
+
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          backgroundColor: AppTheme.surfaceElevated,
+          title: const Text('Ingresar Stock', style: TextStyle(color: AppTheme.chrome)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: cantCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Cantidad'),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: motivo,
+                dropdownColor: AppTheme.surfaceContainer,
+                decoration: const InputDecoration(labelText: 'Motivo'),
+                items: const [
+                  DropdownMenuItem(value: 'compra', child: Text('Compra')),
+                  DropdownMenuItem(value: 'devolucion', child: Text('Devolución')),
+                  DropdownMenuItem(value: 'correccion', child: Text('Corrección')),
+                ],
+                onChanged: (v) => setDlg(() => motivo = v ?? 'compra'),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: ubicacion,
+                dropdownColor: AppTheme.surfaceContainer,
+                decoration: const InputDecoration(labelText: 'Ubicación'),
+                items: const [
+                  DropdownMenuItem(value: 'tienda', child: Text('Tienda')),
+                  DropdownMenuItem(value: 'bodega', child: Text('Bodega')),
+                ],
+                onChanged: (v) => setDlg(() => ubicacion = v ?? 'tienda'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ingresar')),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmar != true || !mounted) return;
+    final cantidad = int.tryParse(cantCtrl.text.trim()) ?? 0;
+    if (cantidad <= 0) return;
+
+    final inv = context.read<InventoryProvider>();
+    final ok = await inv.ingresarStock(producto.id, cantidad, motivo, ubicacion);
+    if (!mounted) return;
+    if (ok) {
+      await _recargarProducto(producto.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Stock ingresado correctamente'), backgroundColor: AppTheme.success),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(inv.error?.message ?? 'Error al ingresar stock'), backgroundColor: AppTheme.danger),
+      );
+    }
+  }
+
+  Future<void> _mostrarDialogoAjuste(ProductEntity producto) async {
+    String ubicacion = 'tienda';
+    final stockCtrl = TextEditingController(text: '${producto.stock}');
+
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          backgroundColor: AppTheme.surfaceElevated,
+          title: const Text('Ajustar Stock', style: TextStyle(color: AppTheme.chrome)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: ubicacion,
+                dropdownColor: AppTheme.surfaceContainer,
+                decoration: const InputDecoration(labelText: 'Ubicación'),
+                items: const [
+                  DropdownMenuItem(value: 'tienda', child: Text('Tienda')),
+                  DropdownMenuItem(value: 'bodega', child: Text('Bodega')),
+                ],
+                onChanged: (v) {
+                  setDlg(() {
+                    ubicacion = v ?? 'tienda';
+                    stockCtrl.text = '${ubicacion == 'tienda' ? producto.stock : producto.stockBodega}';
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: stockCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Nuevo stock real'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ajustar')),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmar != true || !mounted) return;
+    final nuevoStock = int.tryParse(stockCtrl.text.trim());
+    if (nuevoStock == null || nuevoStock < 0) return;
+
+    final inv = context.read<InventoryProvider>();
+    final ok = await inv.ajustarStock(producto.id, nuevoStock, ubicacion);
+    if (!mounted) return;
+    if (ok) {
+      await _recargarProducto(producto.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Stock ajustado correctamente'), backgroundColor: AppTheme.success),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(inv.error?.message ?? 'Error al ajustar stock'), backgroundColor: AppTheme.danger),
+      );
+    }
+  }
+
+  Future<void> _mostrarDialogoMoverBodega(ProductEntity producto) async {
+    final cantCtrl = TextEditingController(text: '1');
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surfaceElevated,
+        title: const Text('Mover Bodega → Tienda', style: TextStyle(color: AppTheme.chrome)),
+        content: TextField(
+          controller: cantCtrl,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: 'Cantidad (máx. ${producto.stockBodega})',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Mover')),
+        ],
+      ),
+    );
+
+    if (confirmar != true || !mounted) return;
+    final cantidad = int.tryParse(cantCtrl.text.trim()) ?? 0;
+    if (cantidad <= 0) return;
+
+    final inv = context.read<InventoryProvider>();
+    final ok = await inv.moverBodegaATienda(producto.id, cantidad);
+    if (!mounted) return;
+    if (ok) {
+      await _recargarProducto(producto.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Stock movido a tienda'), backgroundColor: AppTheme.success),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(inv.error?.message ?? 'Error al mover stock'), backgroundColor: AppTheme.danger),
+      );
+    }
   }
 
   Widget _buildImagePlaceholder() {

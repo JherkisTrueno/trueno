@@ -35,10 +35,11 @@ class EscanerCodigoBarrasModal extends StatefulWidget {
 
 class _EscanerCodigoBarrasModalState extends State<EscanerCodigoBarrasModal> {
   final MobileScannerController _controller = MobileScannerController(
-    detectionSpeed: DetectionSpeed.noDuplicates,
     formats: const [
       BarcodeFormat.ean13,
+      BarcodeFormat.ean8,
       BarcodeFormat.upcA,
+      BarcodeFormat.upcE,
       BarcodeFormat.code128,
       BarcodeFormat.code39,
       BarcodeFormat.qrCode,
@@ -48,6 +49,8 @@ class _EscanerCodigoBarrasModalState extends State<EscanerCodigoBarrasModal> {
   bool _procesado = false;
   bool _linternaActiva = false;
   bool _modoManual = false;
+  String? _ultimoCandidato;
+  int _lecturasIguales = 0;
   final TextEditingController _manualController = TextEditingController();
 
   @override
@@ -61,12 +64,22 @@ class _EscanerCodigoBarrasModalState extends State<EscanerCodigoBarrasModal> {
     if (_procesado) return;
     for (final barcode in capture.barcodes) {
       final raw = barcode.rawValue?.trim();
-      if (raw != null && raw.isNotEmpty) {
+      if (raw == null || raw.isEmpty) continue;
+      // Exige 2 lecturas iguales consecutivas para evitar números erróneos en códigos pequeños
+      if (raw == _ultimoCandidato) {
+        _lecturasIguales++;
+      } else {
+        setState(() {
+          _ultimoCandidato = raw;
+          _lecturasIguales = 1;
+        });
+      }
+      if (_lecturasIguales >= 2) {
         _procesado = true;
         HapticFeedback.mediumImpact();
         Navigator.of(context).pop(raw);
-        return;
       }
+      return;
     }
   }
 
@@ -230,9 +243,11 @@ class _EscanerCodigoBarrasModalState extends State<EscanerCodigoBarrasModal> {
                               color: Colors.black.withValues(alpha: 0.65),
                               borderRadius: BorderRadius.circular(20),
                             ),
-                            child: const Text(
-                              'Apunta al código de barras del empaque',
-                              style: TextStyle(fontSize: 12, color: Colors.white),
+                            child: Text(
+                              _ultimoCandidato != null
+                                  ? 'Confirmando: $_ultimoCandidato...'
+                                  : 'Apunta firme al código (2 lecturas para evitar errores)',
+                              style: const TextStyle(fontSize: 12, color: Colors.white),
                             ),
                           ),
                         ),

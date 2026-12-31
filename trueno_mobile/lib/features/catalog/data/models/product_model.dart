@@ -4,6 +4,7 @@ import 'package:trueno_mobile/features/catalog/domain/entities/product_entity.da
 class ProductModel {
   final int id;
   final String codigo;
+  final String? codigoBarras;
   final String nombre;
   final String? descripcion;
   final String? categoria;
@@ -25,6 +26,7 @@ class ProductModel {
   ProductModel({
     required this.id,
     required this.codigo,
+    this.codigoBarras,
     required this.nombre,
     this.descripcion,
     this.categoria,
@@ -49,6 +51,7 @@ class ProductModel {
     return ProductModel(
       id: json['id'] as int,
       codigo: json['codigo'] as String,
+      codigoBarras: json['codigo_barras'] as String?,
       nombre: json['nombre'] as String,
       descripcion: json['descripcion'] as String?,
       categoria: json['categoria'] as String?,
@@ -83,6 +86,7 @@ class ProductModel {
     return ProductEntity(
       id: id,
       codigo: codigo,
+      codigoBarras: codigoBarras,
       nombre: nombre,
       descripcion: descripcion,
       categoria: categoria,
@@ -108,6 +112,7 @@ class ProductModel {
     return ProductModel(
       id: entity.id,
       codigo: entity.codigo,
+      codigoBarras: entity.codigoBarras,
       nombre: entity.nombre,
       descripcion: entity.descripcion,
       categoria: entity.categoria,
@@ -133,6 +138,7 @@ class ProductModel {
     return {
       'id': id,
       'codigo': codigo,
+      'codigo_barras': codigoBarras,
       'nombre': nombre,
       'descripcion': descripcion,
       'categoria': categoria,

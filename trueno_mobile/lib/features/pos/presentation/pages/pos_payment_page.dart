@@ -84,20 +84,41 @@ class _PosPaymentPageState extends State<PosPaymentPage> {
                   children: [
                     Expanded(
                       child: ElevatedButton.icon(
-                        onPressed: pos.total > 0 && (_metodo != 'efectivo' || _vuelto >= 0)
+                        onPressed: !pos.isLoading && pos.total > 0 && (_metodo != 'efectivo' || _vuelto >= 0)
                             ? () async {
                                 final res = await pos.cerrarVenta(_metodo);
-                                if (res != null && context.mounted) {
+                                if (!context.mounted) return;
+                                if (res != null) {
                                   context.go('/');
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('Venta #${res['venta']['id']} cerrada - Bs ${res['venta']['total']}')),
+                                    SnackBar(
+                                      content: Text('Venta #${res['venta']['id']} cerrada - Bs ${res['venta']['total']}'),
+                                      backgroundColor: AppTheme.success,
+                                    ),
+                                  );
+                                } else {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(pos.error?.message ?? 'No se pudo cobrar la venta. ¿La caja está abierta?'),
+                                      backgroundColor: AppTheme.danger,
+                                    ),
                                   );
                                 }
                               }
                             : null,
-                        icon: const Icon(Icons.check_circle),
-                        label: const Text('Confirmar Venta'),
-                        style: ElevatedButton.styleFrom(backgroundColor: AppTheme.brandPrimary, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 16)),
+                        icon: pos.isLoading
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF061508)),
+                              )
+                            : const Icon(Icons.check_circle),
+                        label: Text(pos.isLoading ? 'Cobrando...' : 'Confirmar Venta'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.brandPrimary,
+                          foregroundColor: const Color(0xFF061508),
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                        ),
                       ),
                     ),
                   ],

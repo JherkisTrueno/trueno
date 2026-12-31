@@ -22,6 +22,7 @@ abstract class ProductRemoteDataSource {
 
   Future<ProductEntity> crearProducto({
     required String codigo,
+    String? codigoBarras,
     required String nombre,
     String? descripcion,
     String? categoria,
@@ -40,6 +41,7 @@ abstract class ProductRemoteDataSource {
   Future<ProductEntity> actualizarProducto({
     required int id,
     String? codigo,
+    String? codigoBarras,
     String? nombre,
     String? descripcion,
     String? categoria,
@@ -127,6 +129,7 @@ class ProductRemoteDataSourceImpl implements ProductRemoteDataSource {
   @override
   Future<ProductEntity> crearProducto({
     required String codigo,
+    String? codigoBarras,
     required String nombre,
     String? descripcion,
     String? categoria,
@@ -144,6 +147,7 @@ class ProductRemoteDataSourceImpl implements ProductRemoteDataSource {
     try {
       final response = await dio.post('/productos/', data: {
         'codigo': codigo,
+        if (codigoBarras != null && codigoBarras.isNotEmpty) 'codigo_barras': codigoBarras,
         'nombre': nombre,
         'descripcion': descripcion,
         'categoria': categoria,
@@ -168,6 +172,7 @@ class ProductRemoteDataSourceImpl implements ProductRemoteDataSource {
   Future<ProductEntity> actualizarProducto({
     required int id,
     String? codigo,
+    String? codigoBarras,
     String? nombre,
     String? descripcion,
     String? categoria,
@@ -184,6 +189,7 @@ class ProductRemoteDataSourceImpl implements ProductRemoteDataSource {
     try {
       final response = await dio.put('/productos/$id', data: {
         if (codigo != null) 'codigo': codigo,
+        if (codigoBarras != null) 'codigo_barras': codigoBarras,
         if (nombre != null) 'nombre': nombre,
         if (descripcion != null) 'descripcion': descripcion,
         if (categoria != null) 'categoria': categoria,

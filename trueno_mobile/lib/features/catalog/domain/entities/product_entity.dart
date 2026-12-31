@@ -2,6 +2,7 @@
 class ProductEntity {
   final int id;
   final String codigo;
+  final String? codigoBarras;
   final String nombre;
   final String? descripcion;
   final String? categoria;
@@ -23,6 +24,7 @@ class ProductEntity {
   const ProductEntity({
     required this.id,
     required this.codigo,
+    this.codigoBarras,
     required this.nombre,
     this.descripcion,
     this.categoria,
@@ -53,6 +55,6 @@ class ProductEntity {
 
   @override
   String toString() {
-    return 'Producto(id: $id, codigo: $codigo, nombre: $nombre)';
+    return 'Producto(id: $id, codigo: $codigo, codigoBarras: $codigoBarras, nombre: $nombre)';
   }
 }

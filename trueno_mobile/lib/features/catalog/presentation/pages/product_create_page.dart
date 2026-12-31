@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:trueno_mobile/core/services/image_service.dart';
 import 'package:trueno_mobile/core/theme/app_theme.dart';
+import 'package:trueno_mobile/core/utils/text_utils.dart';
 import 'package:trueno_mobile/features/catalog/domain/entities/product_entity.dart';
 import 'package:trueno_mobile/features/catalog/presentation/providers/product_provider.dart';
 import 'package:trueno_mobile/features/scanner/presentation/widgets/escaner_codigo_barras_modal.dart';
@@ -21,6 +22,7 @@ class ProductCreatePage extends StatefulWidget {
 class _ProductCreatePageState extends State<ProductCreatePage> {
   final _formKey = GlobalKey<FormState>();
   final _codigoController = TextEditingController();
+  final _codigoBarrasController = TextEditingController();
   final _nombreController = TextEditingController();
   final _descripcionController = TextEditingController();
   final _categoriaController = TextEditingController();
@@ -47,15 +49,17 @@ class _ProductCreatePageState extends State<ProductCreatePage> {
   @override
   void initState() {
     super.initState();
-    // Cargar productos para el buscador de alternativas
+    // Cargar productos y categorías para alternativas y autocompletado
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _provider.cargarProductos();
+      _provider.cargarCategorias();
     });
   }
 
   @override
   void dispose() {
     _codigoController.dispose();
+    _codigoBarrasController.dispose();
     _nombreController.dispose();
     _descripcionController.dispose();
     _categoriaController.dispose();
@@ -111,17 +115,18 @@ class _ProductCreatePageState extends State<ProductCreatePage> {
     }
   }
 
-  /// Abre el modal de escaneo y coloca el código en el campo Código.
-  Future<void> _escanearCodigo() async {
+  /// Escanea y coloca el código de barras en el campo dedicado (separado del código interno).
+  Future<void> _escanearCodigoBarras() async {
     final codigo = await EscanerCodigoBarrasModal.abrir(context);
     if (codigo != null && mounted) {
-      setState(() => _codigoController.text = codigo);
-      // Verificar si el código ya existe (evitar duplicados)
-      final existente = _provider.productos.any((p) => p.codigo == codigo);
+      setState(() => _codigoBarrasController.text = codigo);
+      final existente = _provider.productos.any(
+        (p) => (p.codigoBarras ?? '').toLowerCase() == codigo.toLowerCase(),
+      );
       if (existente) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Atención: el código $codigo ya existe en otro producto'),
+            content: Text('Atención: el código de barras $codigo ya está asignado'),
             backgroundColor: AppTheme.warning,
           ),
         );
@@ -148,6 +153,9 @@ class _ProductCreatePageState extends State<ProductCreatePage> {
 
     final producto = await _provider.crearProducto(
       codigo: _codigoController.text.trim(),
+      codigoBarras: _codigoBarrasController.text.trim().isEmpty
+          ? null
+          : _codigoBarrasController.text.trim(),
       nombre: _nombreController.text.trim(),
       descripcion: _descripcionController.text.trim().isEmpty
           ? null
@@ -220,18 +228,28 @@ class _ProductCreatePageState extends State<ProductCreatePage> {
             TextFormField(
               controller: _codigoController,
               style: const TextStyle(color: AppTheme.textPrimary),
+              decoration: const InputDecoration(
+                labelText: 'Código interno *',
+                hintText: 'Ej: FOC-20W',
+                prefixIcon: Icon(Icons.tag, color: AppTheme.brandPrimary),
+              ),
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'El código interno es obligatorio' : null,
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _codigoBarrasController,
+              style: const TextStyle(color: AppTheme.textPrimary),
               decoration: InputDecoration(
-                labelText: 'Código *',
-                hintText: 'Ej: FOC-20W o escanea el producto',
-                prefixIcon: const Icon(Icons.barcode_reader, color: AppTheme.brandPrimary),
+                labelText: 'Código de barras (opcional)',
+                hintText: 'Escanea o escribe el número del empaque',
+                prefixIcon: const Icon(Icons.barcode_reader, color: AppTheme.info),
                 suffixIcon: IconButton(
                   icon: const Icon(Icons.qr_code_scanner, color: AppTheme.brandPrimary),
                   tooltip: 'Escanear código de barras',
-                  onPressed: _escanearCodigo,
+                  onPressed: _escanearCodigoBarras,
                 ),
               ),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'El código es obligatorio' : null,
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -246,22 +264,55 @@ class _ProductCreatePageState extends State<ProductCreatePage> {
                   (v == null || v.trim().isEmpty) ? 'El nombre es obligatorio' : null,
             ),
             const SizedBox(height: 16),
-            TextFormField(
-              controller: _categoriaController,
-              style: const TextStyle(color: AppTheme.textPrimary),
-              decoration: InputDecoration(
-                labelText: 'Categoría',
-                hintText: 'Ej: Iluminación',
-                prefixIcon: const Icon(Icons.category, color: AppTheme.brandPrimary),
-                suffixIcon: _provider.categorias.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.arrow_drop_down, color: AppTheme.brandPrimary),
-                        onPressed: () => _mostrarSelectorCategoria(),
-                      )
-                    : null,
+            Autocomplete<String>(
+              optionsBuilder: (textEditingValue) {
+                final q = textEditingValue.text.trim();
+                final cats = context.read<ProductProvider>().categorias;
+                if (q.isEmpty) return cats;
+                return cats.where((c) => coincideSinAcentos(c, q));
+              },
+              onSelected: (selection) => _categoriaController.text = selection,
+              fieldViewBuilder: (ctx, ctrl, focusNode, onSubmit) {
+                if (ctrl.text != _categoriaController.text && _categoriaController.text.isNotEmpty) {
+                  ctrl.text = _categoriaController.text;
+                }
+                return TextFormField(
+                  controller: ctrl,
+                  focusNode: focusNode,
+                  style: const TextStyle(color: AppTheme.textPrimary),
+                  decoration: const InputDecoration(
+                    labelText: 'Categoría',
+                    hintText: 'Busca una existente o escribe una nueva',
+                    prefixIcon: Icon(Icons.category, color: AppTheme.brandPrimary),
+                    helperText: 'Si no existe coincidencia, se crea automáticamente',
+                  ),
+                  onChanged: (v) => _categoriaController.text = v,
+                );
+              },
+              optionsViewBuilder: (ctx, onSelected, options) => Align(
+                alignment: Alignment.topLeft,
+                child: Material(
+                  color: AppTheme.surfaceElevated,
+                  elevation: 4,
+                  borderRadius: BorderRadius.circular(10),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 200, maxWidth: 340),
+                    child: ListView.builder(
+                      padding: EdgeInsets.zero,
+                      shrinkWrap: true,
+                      itemCount: options.length,
+                      itemBuilder: (_, idx) {
+                        final opt = options.elementAt(idx);
+                        return ListTile(
+                          dense: true,
+                          title: Text(opt, style: const TextStyle(color: AppTheme.textPrimary)),
+                          onTap: () => onSelected(opt),
+                        );
+                      },
+                    ),
+                  ),
+                ),
               ),
-              onTap: _provider.categorias.isNotEmpty ? () => _mostrarSelectorCategoria() : null,
-              readOnly: _provider.categorias.isNotEmpty,
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -621,46 +672,6 @@ class _ProductCreatePageState extends State<ProductCreatePage> {
           ),
         );
       }).toList(),
-    );
-  }
-
-  /// Selector de categoría (bottom sheet con las categorías existentes).
-  void _mostrarSelectorCategoria() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppTheme.surfaceElevated,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'Selecciona una categoría',
-                style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.textPrimary),
-              ),
-            ),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                children: _provider.categorias.map((cat) {
-                  return ListTile(
-                    title: Text(cat, style: const TextStyle(color: AppTheme.textPrimary)),
-                    trailing: const Icon(Icons.chevron_right, size: 18),
-                    onTap: () {
-                      _categoriaController.text = cat;
-                      Navigator.pop(ctx);
-                    },
-                  );
-                }).toList(),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
