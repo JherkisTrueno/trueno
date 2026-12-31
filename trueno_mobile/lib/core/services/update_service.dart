@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
+import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// Resultado de la verificación de actualización.
 class UpdateCheckResult {
@@ -118,6 +120,46 @@ class UpdateService {
     } catch (e) {
       // Si el endpoint no existe o falla, no bloqueamos la app
       return UpdateCheckResult.error('No se pudo verificar actualizaciones: ${e.toString()}');
+    }
+  }
+
+  /// Descarga un APK directo al directorio temporal y abre el instalador nativo de Android.
+  /// Retorna null si abrió el instalador sin error, o un mensaje de error en caso contrario.
+  Future<String?> descargarEInstalarApk(
+    String url, {
+    void Function(double progreso)? onProgress,
+  }) async {
+    try {
+      final dir = await getTemporaryDirectory();
+      final destino = '${dir.path}/trueno_update.apk';
+
+      // Usa un Dio limpio sin Authorization header para descargas públicas (GitHub Releases / R2)
+      final downloader = Dio(
+        BaseOptions(
+          followRedirects: true,
+          receiveTimeout: const Duration(minutes: 5),
+        ),
+      );
+      await downloader.download(
+        url,
+        destino,
+        onReceiveProgress: (received, total) {
+          if (total > 0 && onProgress != null) {
+            onProgress(received / total);
+          }
+        },
+      );
+
+      final result = await OpenFilex.open(
+        destino,
+        type: 'application/vnd.android.package-archive',
+      );
+      if (result.type != ResultType.done) {
+        return result.message;
+      }
+      return null;
+    } catch (e) {
+      return 'No se pudo descargar el APK: $e';
     }
   }
 }
