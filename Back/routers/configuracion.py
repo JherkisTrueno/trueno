@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from core.security import require_admin
 from database import get_db
 from models.configuracion import Configuracion
+from models.usuario import Usuario
 from pydantic import BaseModel
 from typing import Optional
 
@@ -22,7 +24,11 @@ class ConfiguracionUpdate(BaseModel):
 
 
 @router.post("/")
-def crear_configuracion(config: ConfiguracionCreate, db: Session = Depends(get_db)):
+def crear_configuracion(
+    config: ConfiguracionCreate,
+    db: Session = Depends(get_db),
+    _: Usuario = Depends(require_admin),
+):
     """Crear una nueva configuración"""
     # Verificar si ya existe
     existente = db.query(Configuracion).filter(Configuracion.clave == config.clave).first()
@@ -52,7 +58,12 @@ def obtener_configuracion(clave: str, db: Session = Depends(get_db)):
 
 
 @router.put("/{clave}")
-def actualizar_configuracion(clave: str, config: ConfiguracionUpdate, db: Session = Depends(get_db)):
+def actualizar_configuracion(
+    clave: str,
+    config: ConfiguracionUpdate,
+    db: Session = Depends(get_db),
+    _: Usuario = Depends(require_admin),
+):
     """Actualizar una configuración"""
     db_config = db.query(Configuracion).filter(Configuracion.clave == clave).first()
     if not db_config:
@@ -69,7 +80,11 @@ def actualizar_configuracion(clave: str, config: ConfiguracionUpdate, db: Sessio
 
 
 @router.delete("/{clave}")
-def eliminar_configuracion(clave: str, db: Session = Depends(get_db)):
+def eliminar_configuracion(
+    clave: str,
+    db: Session = Depends(get_db),
+    _: Usuario = Depends(require_admin),
+):
     """Eliminar una configuración"""
     config = db.query(Configuracion).filter(Configuracion.clave == clave).first()
     if not config:
@@ -81,7 +96,10 @@ def eliminar_configuracion(clave: str, db: Session = Depends(get_db)):
 
 
 @router.post("/inicializar-telegram")
-def inicializar_configuracion_telegram(db: Session = Depends(get_db)):
+def inicializar_configuracion_telegram(
+    db: Session = Depends(get_db),
+    _: Usuario = Depends(require_admin),
+):
     """Inicializar las configuraciones básicas de Telegram"""
     configuraciones_basicas = [
         {
