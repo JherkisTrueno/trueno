@@ -34,6 +34,20 @@ class _InventoryPageState extends State<InventoryPage>
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    _tabController.addListener(() {
+      if (_tabController.indexIsChanging) return;
+      setState(() {
+        // En Bodega->Tienda, si el producto seleccionado tiene 0 en bodega, se limpia.
+        if (_tabController.index == 2 &&
+            _productoSeleccionado != null &&
+            _productoSeleccionado!.stockBodega <= 0) {
+          _productoSeleccionado = null;
+          _busquedaController.clear();
+        }
+        _sugerencias = [];
+        _mostrarSugerencias = false;
+      });
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _cat.cargarProductos();
     });
@@ -48,22 +62,28 @@ class _InventoryPageState extends State<InventoryPage>
   }
 
   void _filtrarSugerencias(String query) {
+    final soloConBodega = _tabController.index == 2;
+    final base = soloConBodega
+        ? _cat.productos.where((p) => p.stockBodega > 0)
+        : _cat.productos;
     final q = query.trim();
-    if (q.isEmpty) {
+    if (q.isEmpty && !soloConBodega) {
       setState(() {
         _sugerencias = [];
         _mostrarSugerencias = false;
       });
       return;
     }
-    final matches = _cat.productos
+    final matches = base
         .where(
-          (p) => coincideSinAcentos(
-            '${p.nombre} ${p.codigo} ${p.codigoBarras ?? ''} ${p.categoria ?? ''}',
-            q,
-          ),
+          (p) =>
+              q.isEmpty ||
+              coincideSinAcentos(
+                '${p.nombre} ${p.codigo} ${p.codigoBarras ?? ''} ${p.categoria ?? ''}',
+                q,
+              ),
         )
-        .take(10)
+        .take(20)
         .toList();
     setState(() {
       _sugerencias = matches;
@@ -105,6 +125,15 @@ class _InventoryPageState extends State<InventoryPage>
 
     if (!mounted) return;
     if (encontrado != null) {
+      if (_tabController.index == 2 && encontrado.stockBodega <= 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${encontrado.nombre} no tiene stock en bodega (0 uds)'),
+            backgroundColor: AppTheme.warning,
+          ),
+        );
+        return;
+      }
       _seleccionarProducto(encontrado);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -323,6 +352,11 @@ class _InventoryPageState extends State<InventoryPage>
                 ],
               ),
             ),
+            onTap: () {
+              if (_tabController.index == 2 && _busquedaController.text.isEmpty) {
+                _filtrarSugerencias('');
+              }
+            },
             onChanged: _filtrarSugerencias,
           ),
 

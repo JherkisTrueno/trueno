@@ -19,6 +19,8 @@ class _ScannerPageState extends State<ScannerPage> {
   MobileScannerController? _cameraController;
   bool _torchEnabled = false;
   bool _isProcessing = false;
+  String? _ultimoCandidato;
+  int _lecturasIguales = 0;
   final ImagePicker _imagePicker = ImagePicker();
 
   @override
@@ -27,7 +29,9 @@ class _ScannerPageState extends State<ScannerPage> {
     _cameraController = MobileScannerController(
       formats: const [
         BarcodeFormat.ean13,
+        BarcodeFormat.ean8,
         BarcodeFormat.upcA,
+        BarcodeFormat.upcE,
         BarcodeFormat.code128,
         BarcodeFormat.code39,
         BarcodeFormat.qrCode,
@@ -41,27 +45,25 @@ class _ScannerPageState extends State<ScannerPage> {
     super.dispose();
   }
 
-  /// Maneja la detección de un código de barras.
+  /// Maneja la detección con doble verificación (2 lecturas iguales consecutivas).
   void _onDetect(BarcodeCapture capture) {
     if (_isProcessing) return;
 
-    final List<Barcode> barcodes = capture.barcodes;
-    Barcode? barcode;
-    for (final b in barcodes) {
-      if (b.rawValue != null && b.rawValue!.isNotEmpty) {
-        barcode = b;
-        break;
+    for (final b in capture.barcodes) {
+      final raw = b.rawValue?.trim();
+      if (raw == null || raw.isEmpty) continue;
+      if (raw == _ultimoCandidato) {
+        _lecturasIguales++;
+      } else {
+        _ultimoCandidato = raw;
+        _lecturasIguales = 1;
       }
-    }
-
-    if (barcode != null && barcode.rawValue != null) {
-      _isProcessing = true;
-
-      // Haptic feedback al detectar código válido
-      HapticFeedback.mediumImpact();
-
-      // Retornar el resultado al navegar de regreso
-      Navigator.of(context).pop(barcode.rawValue);
+      if (_lecturasIguales >= 2) {
+        _isProcessing = true;
+        HapticFeedback.mediumImpact();
+        Navigator.of(context).pop(raw);
+      }
+      return;
     }
   }
 
