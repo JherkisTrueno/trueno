@@ -98,6 +98,39 @@ app.include_router(sistema.router,       prefix="/sistema",       tags=["Sistema
 app.include_router(configuracion.router, prefix="/configuracion", tags=["Configuración"], dependencies=_auth_dep)
 
 
+@app.get("/app/version", tags=["Sistema"])
+def obtener_version_app():
+    """Endpoint público para que la app móvil detecte actualizaciones (incluso antes del login)."""
+    from database import SessionLocal
+    from models.configuracion import Configuracion
+
+    def _get(clave_cfg: str, env_key: str, default: str = "") -> str:
+        env_val = os.getenv(env_key, "").strip()
+        try:
+            with SessionLocal() as db:
+                row = db.query(Configuracion).filter(Configuracion.clave == clave_cfg).first()
+                if row and row.valor is not None and str(row.valor).strip() != "":
+                    return str(row.valor).strip()
+        except Exception:
+            pass
+        return env_val or default
+
+    version_actual = _get("app_version_actual", "APP_VERSION_ACTUAL", "1.0.0")
+    version_minima = _get("app_version_minima", "APP_VERSION_MINIMA", "1.0.0")
+    url_descarga = _get(
+        "app_url_descarga",
+        "APP_URL_DESCARGA",
+        "https://github.com/JherkisTrueno/trueno/releases/latest",
+    )
+    obligatoria_raw = _get("app_actualizacion_obligatoria", "APP_ACTUALIZACION_OBLIGATORIA", "false")
+    return {
+        "version_actual": version_actual,
+        "version_minima": version_minima,
+        "url_descarga": url_descarga,
+        "actualizacion_obligatoria": obligatoria_raw.lower() in ("true", "1", "si", "yes"),
+    }
+
+
 @app.get("/health", tags=["Sistema"])
 def health_check():
     """Verificar que la API y la base de datos están funcionando"""
@@ -123,7 +156,7 @@ app.mount("/uploads", StaticFiles(directory=str(uploads_path)), name="uploads")
 API_PREFIXES = {
     "auth", "productos", "ventas", "devoluciones", "alertas",
     "reportes", "movimientos", "caja", "sistema",
-    "configuracion", "health", "docs", "openapi.json", "redoc", "uploads"
+    "configuracion", "health", "app", "docs", "openapi.json", "redoc", "uploads"
 }
 
 if os.path.isdir(frontend_path):

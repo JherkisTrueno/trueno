@@ -95,6 +95,51 @@ def eliminar_configuracion(
     return {"message": f"Configuración '{clave}' eliminada correctamente"}
 
 
+class VersionAppUpdate(BaseModel):
+    version_actual: str
+    version_minima: Optional[str] = None
+    url_descarga: Optional[str] = None
+    actualizacion_obligatoria: bool = False
+
+
+def _upsert_config(db: Session, clave: str, valor: str, descripcion: str):
+    row = db.query(Configuracion).filter(Configuracion.clave == clave).first()
+    if row:
+        row.valor = valor
+        row.descripcion = descripcion
+        row.activo = True
+    else:
+        db.add(Configuracion(clave=clave, valor=valor, descripcion=descripcion, activo=True))
+
+
+@router.put("/version-app")
+def actualizar_version_app(
+    payload: VersionAppUpdate,
+    db: Session = Depends(get_db),
+    _: Usuario = Depends(require_admin),
+):
+    """Permite al administrador publicar una nueva versión o marcar actualización obligatoria."""
+    _upsert_config(db, "app_version_actual", payload.version_actual.strip(), "Última versión móvil publicada")
+    if payload.version_minima is not None:
+        _upsert_config(db, "app_version_minima", payload.version_minima.strip(), "Versión mínima obligatoria")
+    if payload.url_descarga is not None:
+        _upsert_config(db, "app_url_descarga", payload.url_descarga.strip(), "URL de descarga del APK")
+    _upsert_config(
+        db,
+        "app_actualizacion_obligatoria",
+        "true" if payload.actualizacion_obligatoria else "false",
+        "Si es true, bloquea la app hasta actualizar",
+    )
+    db.commit()
+    return {
+        "mensaje": "Versión de la app actualizada",
+        "version_actual": payload.version_actual.strip(),
+        "version_minima": payload.version_minima,
+        "url_descarga": payload.url_descarga,
+        "actualizacion_obligatoria": payload.actualizacion_obligatoria,
+    }
+
+
 @router.post("/inicializar-telegram")
 def inicializar_configuracion_telegram(
     db: Session = Depends(get_db),
