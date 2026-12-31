@@ -51,6 +51,12 @@ class VerificarCodigoRequest(BaseModel):
     codigo: str = Field(..., min_length=4, max_length=10)
 
 
+class PerfilUpdateRequest(BaseModel):
+    """Actualización de perfil propio (nombre y teléfono). No permite cambiar rol/username."""
+    nombre: Optional[str] = Field(None, min_length=1, max_length=120)
+    telefono: Optional[str] = Field(None, max_length=40)
+
+
 def _serializar_usuario(u: Usuario) -> dict:
     return {
         "id": u.id,
@@ -87,6 +93,33 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
 @router.get("/me")
 def me(user: Usuario = Depends(get_current_user)):
     return _serializar_usuario(user)
+
+
+@router.patch("/perfil")
+def actualizar_perfil(
+    payload: PerfilUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user),
+):
+    """
+    Actualiza el perfil del usuario autenticado (nombre y teléfono).
+    Solo permite cambiar campos propios; no modifica rol, username ni estado.
+    """
+    if payload.nombre is not None:
+        nombre_limpio = payload.nombre.strip()
+        if not nombre_limpio:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="El nombre no puede estar vacío.",
+            )
+        current_user.nombre = nombre_limpio
+
+    if payload.telefono is not None:
+        current_user.telefono = payload.telefono.strip() or None
+
+    db.commit()
+    db.refresh(current_user)
+    return _serializar_usuario(current_user)
 
 
 @router.get("/usuarios")
