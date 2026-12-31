@@ -1,0 +1,63 @@
+include: package:very_good_analysis/analysis_options.yaml
+
+linter:
+  rules:
+    # Evitar over-engineering y código muerto
+    avoid_print: true
+    avoid_unnecessary_containers: true
+    avoid_redundant_argument_values: true
+    avoid_types_as_parameter_names: true
+    avoid_void_async: true
+    cancel_subscriptions: true
+    close_sinks: true
+    commented_out_code: true
+    constant_identifier_names: true
+    deprecated_consistency: true
+    empty_constructor_bodies: true
+    empty_statements: true
+    hash_and_equals: true
+    implementation_imports: true
+    library_private_types_in_public_api: true
+    literal_only_boolean_expressions: true
+    non_constant_identifier_names: true
+    prefer_adjacent_string_concatenation: true
+    prefer_conditional_assignment: true
+    prefer_contains: true
+    prefer_equal_for_default_values: true
+    prefer_final_fields: true
+    prefer_final_locals: true
+    prefer_for_elements_to_map_fromIterable: true
+    prefer_function_declarations_over_variables: true
+    prefer_generic_function_type_aliases: true
+    prefer_if_elements_to_conditional_expressions: true
+    prefer_initializing_formals: true
+    prefer_inlined_adds: true
+    prefer_int_literals: true
+    prefer_is_empty: true
+    prefer_is_not_empty: true
+    prefer_iterable_whereType: true
+    prefer_spread_collections: true
+    prefer_typing_uninitialized_variables: true
+    test_types_in_equals: true
+    unnecessary_await_in_return: true
+    unnecessary_const: true
+    unnecessary_null_aware_assignments: true
+    unnecessary_overrides: true
+    unnecessary_parenthesis: true
+    unnecessary_statements: true
+    unnecessary_string_interpolations: true
+    unrelated_type_equality_checks: true
+    unsafe_assertion: true
+    use_late_for_private_fields_and_variables: true
+    use_rethrow_when_possible: true
+    valid_regexps: true
+
+# Excluir archivos generados
+analyzer:
+  exclude:
+    - "**/*.g.dart"
+    - "**/*.freezed.dart"
+    - "build/**"
+    - ".dart_tool/**"
+    - android/**
+    - linux/**

@@ -16,6 +16,10 @@ eggs/
 .eggs/
 lib/
 lib64/
+# Excepción: el directorio lib/ de la app Flutter móvil (trueno_mobile) es código fuente,
+# no un artefacto de compilación de Python. Se debe versionar.
+!trueno_mobile/lib/
+!trueno_mobile/lib/**
 parts/
 sdist/
 var/
