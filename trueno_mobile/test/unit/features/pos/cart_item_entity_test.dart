@@ -20,7 +20,7 @@ void main() {
     }
 
     test('subtotal calcula cantidad * precioUnitario', () {
-      expect(crearItem(cantidad: 2, precioUnitario: 25.0).subtotal, 50.0);
+      expect(crearItem().subtotal, 50.0);
       expect(crearItem(cantidad: 3, precioUnitario: 10.5).subtotal, 31.5);
     });
 

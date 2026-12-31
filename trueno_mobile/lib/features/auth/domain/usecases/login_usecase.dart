@@ -15,7 +15,7 @@ class LoginUseCase {
     } on AppFailure {
       rethrow;
     } catch (_) {
-      throw ServerFailure(message: 'Error inesperado al iniciar sesión');
+      throw const ServerFailure(message: 'Error inesperado al iniciar sesión');
     }
   }
 }

@@ -57,7 +57,7 @@ class PosProvider extends ChangeNotifier {
       _items = _items.map((i) =>
         i.productoId == producto.id && i.precioNivel == precioNivel
             ? i.copyWith(cantidad: i.cantidad + cantidad)
-            : i
+            : i,
       ).toList();
     } else {
       _items.add(CartItemEntity(
@@ -74,7 +74,7 @@ class PosProvider extends ChangeNotifier {
           if (producto.precio4 != null) producto.precio4!,
         ].where((p) => p > 0).toList(),
         stock: producto.stock,
-      ));
+      ),);
     }
 
     _ventaId ??= await _abrirVentaSiEsNecesario();
@@ -88,7 +88,7 @@ class PosProvider extends ChangeNotifier {
         precioNivel: precioNivel,
         precios: [],
         stock: producto.stock,
-      ));
+      ),);
     } catch (_) {}
 
     _recalcularTotal();
@@ -128,7 +128,7 @@ class PosProvider extends ChangeNotifier {
     _items = _items.map((i) =>
       i.productoId == productoId && i.precioNivel == precioNivel
           ? i.copyWith(cantidad: nuevaCantidad)
-          : i
+          : i,
     ).toList();
     _recalcularTotal();
   }

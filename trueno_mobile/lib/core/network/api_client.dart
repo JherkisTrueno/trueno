@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:trueno_mobile/core/constants/app_constants.dart';
 import 'package:trueno_mobile/core/errors/app_failure.dart';
@@ -16,7 +17,7 @@ class ApiClient {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
     },
-  ));
+  ),);
 
   static Dio get instance => _dio;
 
@@ -56,16 +57,19 @@ class ApiClient {
           error: failure,
           response: error.response,
           type: error.type,
-        ));
+        ),);
       },
-    ));
+    ),);
 
-    // Interceptor: logging en debug
-    _dio.interceptors.add(LogInterceptor(
-      requestBody: true,
-      responseBody: true,
-      logPrint: (obj) => print('[Dio] $obj'),
-    ));
+    // Interceptor: logging solo en modo debug (evita loggear datos sensibles en producción)
+    if (kDebugMode) {
+      _dio.interceptors.add(
+        LogInterceptor(
+          requestBody: true,
+          responseBody: true,
+        ),
+      );
+    }
   }
 
   static AppFailure _mapDioError(DioException error) {

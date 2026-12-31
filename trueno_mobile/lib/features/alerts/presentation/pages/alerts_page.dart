@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:trueno_mobile/core/di/service_locator.dart';
 import 'package:trueno_mobile/core/theme/app_theme.dart';
@@ -116,7 +116,7 @@ class _AlertsPageState extends State<AlertsPage> with SingleTickerProviderStateM
             margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: ListTile(
               leading: CircleAvatar(
-                backgroundColor: colorPrioridad.withOpacity(0.2),
+                backgroundColor: colorPrioridad.withValues(alpha: 0.2),
                 child: Icon(Icons.warning, color: colorPrioridad),
               ),
               title: Text(
@@ -132,7 +132,7 @@ class _AlertsPageState extends State<AlertsPage> with SingleTickerProviderStateM
               trailing: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: colorPrioridad.withOpacity(0.2),
+                  color: colorPrioridad.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(

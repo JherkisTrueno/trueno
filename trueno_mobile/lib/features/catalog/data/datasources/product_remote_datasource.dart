@@ -1,6 +1,5 @@
 import 'package:dio/dio.dart';
 import 'package:trueno_mobile/core/errors/app_failure.dart';
-import 'package:trueno_mobile/core/network/api_client.dart';
 import 'package:trueno_mobile/features/catalog/data/models/product_model.dart';
 import 'package:trueno_mobile/features/catalog/domain/entities/product_entity.dart';
 
@@ -83,9 +82,9 @@ class ProductRemoteDataSourceImpl implements ProductRemoteDataSource {
         'solo_activos': soloActivos,
         if (categoria != null && categoria.isNotEmpty) 'categoria': categoria,
         'solo_con_imagen': soloConImagen,
-      });
-      final List<dynamic> data = response.data;
-      return data.map((json) => ProductModel.fromJson(json).toEntity()).toList();
+      },);
+      final data = response.data as List<dynamic>;
+      return data.map((json) => ProductModel.fromJson(json as Map<String, dynamic>).toEntity()).toList();
     } on DioException catch (e) {
       throw _mapError(e);
     }
@@ -95,8 +94,8 @@ class ProductRemoteDataSourceImpl implements ProductRemoteDataSource {
   Future<List<String>> listarCategorias({bool soloActivos = true}) async {
     try {
       final response = await dio.get('/productos/categorias',
-          queryParameters: {'solo_activos': soloActivos});
-      final List<dynamic> data = response.data;
+          queryParameters: {'solo_activos': soloActivos},);
+      final data = response.data as List<dynamic>;
       return data.cast<String>();
     } on DioException catch (e) {
       throw _mapError(e);
@@ -107,7 +106,7 @@ class ProductRemoteDataSourceImpl implements ProductRemoteDataSource {
   Future<ProductEntity?> obtenerProductoPorCodigo(String codigo) async {
     try {
       final response = await dio.get('/productos/codigo/$codigo');
-      return ProductModel.fromJson(response.data).toEntity();
+      return ProductModel.fromJson(response.data as Map<String, dynamic>).toEntity();
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) return null;
       throw _mapError(e);
@@ -118,7 +117,7 @@ class ProductRemoteDataSourceImpl implements ProductRemoteDataSource {
   Future<ProductEntity?> obtenerProducto(int productoId) async {
     try {
       final response = await dio.get('/productos/$productoId');
-      return ProductModel.fromJson(response.data).toEntity();
+      return ProductModel.fromJson(response.data as Map<String, dynamic>).toEntity();
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) return null;
       throw _mapError(e);
@@ -158,8 +157,8 @@ class ProductRemoteDataSourceImpl implements ProductRemoteDataSource {
         'stock_minimo': stockMinimo,
         'ubicacion': ubicacion,
         'alternativa_ids': alternativaIds,
-      });
-      return ProductModel.fromJson(response.data).toEntity();
+      },);
+      return ProductModel.fromJson(response.data as Map<String, dynamic>).toEntity();
     } on DioException catch (e) {
       throw _mapError(e);
     }
@@ -197,8 +196,8 @@ class ProductRemoteDataSourceImpl implements ProductRemoteDataSource {
         if (stockBodega != null) 'stock_bodega': stockBodega,
         if (ubicacion != null) 'ubicacion': ubicacion,
         if (alternativaIds != null) 'alternativa_ids': alternativaIds,
-      });
-      return ProductModel.fromJson(response.data['producto']).toEntity();
+      },);
+      return ProductModel.fromJson(response.data['producto'] as Map<String, dynamic>).toEntity();
     } on DioException catch (e) {
       throw _mapError(e);
     }
@@ -226,8 +225,8 @@ class ProductRemoteDataSourceImpl implements ProductRemoteDataSource {
   Future<List<ProductEntity>> obtenerAlternativas(int productoId) async {
     try {
       final response = await dio.get('/productos/$productoId/alternativas');
-      final List<dynamic> data = response.data;
-      return data.map((json) => ProductModel.fromJson(json).toEntity()).toList();
+      final data = response.data as List<dynamic>;
+      return data.map((json) => ProductModel.fromJson(json as Map<String, dynamic>).toEntity()).toList();
     } on DioException catch (e) {
       throw _mapError(e);
     }

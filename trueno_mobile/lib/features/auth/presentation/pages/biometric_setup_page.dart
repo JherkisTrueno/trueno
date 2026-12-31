@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:trueno_mobile/core/constants/app_constants.dart';
@@ -64,7 +64,6 @@ class _BiometricSetupPageState extends State<BiometricSetupPage> {
         final authenticated = await _localAuth.authenticate(
           localizedReason: 'Habilita biometría para acceso rápido a ${AppConstants.appName}',
           options: const AuthenticationOptions(
-            biometricOnly: false,
             stickyAuth: true,
           ),
         );
@@ -99,7 +98,6 @@ class _BiometricSetupPageState extends State<BiometricSetupPage> {
       final authenticated = await _localAuth.authenticate(
         localizedReason: 'Accede a ${AppConstants.appName}',
         options: const AuthenticationOptions(
-          biometricOnly: false,
           stickyAuth: true,
         ),
       );
@@ -198,14 +196,14 @@ class _BiometricSetupPageState extends State<BiometricSetupPage> {
                     decoration: BoxDecoration(
                       color: (_message?.contains('fallida') == true ||
                               _message?.contains('Error') == true)
-                          ? Colors.red.withOpacity(0.2)
-                          : AppTheme.brandPrimary.withOpacity(0.2),
+                          ? Colors.red.withValues(alpha: 0.2)
+                          : AppTheme.brandPrimary.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: (_message?.contains('fallida') == true ||
                                 _message?.contains('Error') == true)
-                            ? Colors.red.withOpacity(0.5)
-                            : AppTheme.brandPrimary.withOpacity(0.5),
+                            ? Colors.red.withValues(alpha: 0.5)
+                            : AppTheme.brandPrimary.withValues(alpha: 0.5),
                       ),
                     ),
                     child: Text(

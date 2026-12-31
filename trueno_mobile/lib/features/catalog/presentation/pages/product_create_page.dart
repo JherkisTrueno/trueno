@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
@@ -49,7 +49,7 @@ class _ProductCreatePageState extends State<ProductCreatePage> {
     super.initState();
     // Cargar productos para el buscador de alternativas
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _provider.cargarProductos(soloActivos: true);
+      _provider.cargarProductos();
     });
   }
 
@@ -366,7 +366,7 @@ class _ProductCreatePageState extends State<ProductCreatePage> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              value: _ubicacion,
+              initialValue: _ubicacion,
               dropdownColor: AppTheme.surfaceContainer,
               style: const TextStyle(color: AppTheme.textPrimary),
               decoration: const InputDecoration(
@@ -390,7 +390,7 @@ class _ProductCreatePageState extends State<ProductCreatePage> {
             // === Sección: Alternativas compatibles ===
             _buildSectionTitle('Alternativas compatibles'),
             const SizedBox(height: 8),
-            Text(
+            const Text(
               'Si este producto no tiene stock, se sugerirán estos como alternativas en el POS.',
               style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
             ),
@@ -511,11 +511,11 @@ class _ProductCreatePageState extends State<ProductCreatePage> {
   }
 
   Widget _buildImagenPlaceholder() {
-    return Column(
+    return const Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Icon(Icons.add_photo_alternate_outlined, size: 40, color: AppTheme.textMuted),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         Text(
           'Sin imagen',
           style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
@@ -546,8 +546,8 @@ class _ProductCreatePageState extends State<ProductCreatePage> {
                   label: Text(p.nombre, style: const TextStyle(fontSize: 12)),
                   deleteIcon: const Icon(Icons.close, size: 16),
                   onDeleted: () => _quitarAlternativa(p),
-                  backgroundColor: AppTheme.brandPrimary.withOpacity(0.15),
-                  side: BorderSide(color: AppTheme.brandPrimary.withOpacity(0.4)),
+                  backgroundColor: AppTheme.brandPrimary.withValues(alpha: 0.15),
+                  side: BorderSide(color: AppTheme.brandPrimary.withValues(alpha: 0.4)),
                   labelStyle: const TextStyle(color: AppTheme.textPrimary),
                 );
               }).toList(),
@@ -591,13 +591,13 @@ class _ProductCreatePageState extends State<ProductCreatePage> {
         .where((p) =>
             !seleccionadosIds.contains(p.id) &&
             (p.nombre.toLowerCase().contains(query) ||
-                p.codigo.toLowerCase().contains(query)))
+                p.codigo.toLowerCase().contains(query)),)
         .take(5)
         .toList();
 
     if (candidatos.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
+      return const Padding(
+        padding: EdgeInsets.only(top: 8),
         child: Text(
           'No se encontraron productos',
           style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
@@ -613,7 +613,7 @@ class _ProductCreatePageState extends State<ProductCreatePage> {
           title: Text(p.nombre, style: const TextStyle(fontSize: 13, color: AppTheme.textPrimary)),
           subtitle: Text(
             '${p.codigo} · Bs ${p.precio1.toStringAsFixed(2)}',
-            style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+            style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
           ),
           trailing: IconButton(
             icon: const Icon(Icons.add_circle, color: AppTheme.brandPrimary),

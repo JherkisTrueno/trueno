@@ -1,11 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:trueno_mobile/core/theme/app_theme.dart';
-import 'package:trueno_mobile/features/scanner/data/repositories/scanner_repository_impl.dart';
 
 /// Pantalla de escáner de códigos de barras usando cámara del dispositivo.
 /// Soporta: EAN-13, UPC-A, Code 128, Code 39, QR Code.
@@ -33,9 +32,6 @@ class _ScannerPageState extends State<ScannerPage> {
         BarcodeFormat.code39,
         BarcodeFormat.qrCode,
       ],
-      torchEnabled: false,
-      facing: CameraFacing.back,
-      detectionSpeed: DetectionSpeed.normal,
     );
   }
 
@@ -114,7 +110,7 @@ class _ScannerPageState extends State<ScannerPage> {
 
   /// Cierra el escáner sin resultado (cancelar).
   void _cerrar() {
-    Navigator.of(context).pop(null);
+    Navigator.of(context).pop();
   }
 
   @override
@@ -159,7 +155,7 @@ class _ScannerPageState extends State<ScannerPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
+              const Icon(
                 Icons.qr_code_scanner,
                 color: AppTheme.brandPrimary,
                 size: 48,
@@ -168,7 +164,7 @@ class _ScannerPageState extends State<ScannerPage> {
               Text(
                 'Enfoque el código de barras',
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.9),
+                  color: Colors.white.withValues(alpha: 0.9),
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),
@@ -223,7 +219,7 @@ class _ScannerPageState extends State<ScannerPage> {
         children: [
           Container(
             decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.5),
+              color: Colors.black.withValues(alpha: 0.5),
               borderRadius: BorderRadius.circular(25),
             ),
             child: IconButton(
@@ -251,7 +247,7 @@ class _ScannerPageState extends State<ScannerPage> {
       children: [
         Container(
           decoration: BoxDecoration(
-            color: Colors.black.withOpacity(0.6),
+            color: Colors.black.withValues(alpha: 0.6),
             shape: BoxShape.circle,
           ),
           child: IconButton(

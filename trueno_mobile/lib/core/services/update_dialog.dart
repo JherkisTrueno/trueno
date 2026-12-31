@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:trueno_mobile/core/services/update_service.dart';
 import 'package:trueno_mobile/core/theme/app_theme.dart';
 

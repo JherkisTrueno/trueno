@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:trueno_mobile/core/theme/app_theme.dart';
@@ -186,11 +186,11 @@ class _EscanerCodigoBarrasModalState extends State<EscanerCodigoBarrasModal> {
                                     size: 48,
                                   ),
                                   const SizedBox(height: 12),
-                                  Text(
+                                  const Text(
                                     'No se pudo acceder a la cámara.\n'
                                     'Verifica los permisos o ingresa el código manualmente.',
                                     textAlign: TextAlign.center,
-                                    style: const TextStyle(color: Colors.white70),
+                                    style: TextStyle(color: Colors.white70),
                                   ),
                                   const SizedBox(height: 16),
                                   TextButton.icon(
@@ -227,7 +227,7 @@ class _EscanerCodigoBarrasModalState extends State<EscanerCodigoBarrasModal> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                             decoration: BoxDecoration(
-                              color: Colors.black.withOpacity(0.65),
+                              color: Colors.black.withValues(alpha: 0.65),
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: const Text(

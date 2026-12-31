@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:trueno_mobile/core/theme/app_theme.dart';
 import 'package:trueno_mobile/features/catalog/domain/entities/product_entity.dart';
 
@@ -60,9 +60,9 @@ class ProductCard extends StatelessWidget {
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
+                              horizontal: 6, vertical: 2,),
                           decoration: BoxDecoration(
-                            color: _getStockColor().withOpacity(0.2),
+                            color: _getStockColor().withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
@@ -111,9 +111,9 @@ class ProductCard extends StatelessWidget {
                   if (producto.stockBajo)
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
+                          horizontal: 6, vertical: 2,),
                       decoration: BoxDecoration(
-                        color: Colors.orange.withOpacity(0.2),
+                        color: Colors.orange.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: const Text(
@@ -127,7 +127,7 @@ class ProductCard extends StatelessWidget {
                     ),
                   const SizedBox(height: 4),
                   const Icon(Icons.chevron_right,
-                      color: Colors.grey, size: 20),
+                      color: Colors.grey, size: 20,),
                 ],
               ),
             ],

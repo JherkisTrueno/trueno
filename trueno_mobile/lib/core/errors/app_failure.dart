@@ -12,44 +12,40 @@ abstract class AppFailure {
 
 /// Fallo de autenticación (401, credenciales inválidas).
 class AuthFailure extends AppFailure {
-  const AuthFailure({required String message, int? statusCode})
-      : super(message: message, statusCode: statusCode);
+  const AuthFailure({required super.message, super.statusCode});
 }
 
 /// Fallo de validación de entrada (400).
 class ValidationFailure extends AppFailure {
-  const ValidationFailure({required String message, int? statusCode})
-      : super(message: message, statusCode: statusCode);
+  const ValidationFailure({required super.message, super.statusCode});
 }
 
 /// Fallo de recurso no encontrado (404).
 class NotFoundFailure extends AppFailure {
-  const NotFoundFailure({required String message, int? statusCode})
-      : super(message: message, statusCode: statusCode);
+  const NotFoundFailure({required super.message, super.statusCode});
 }
 
 /// Fallo de servidor (500, 503).
 class ServerFailure extends AppFailure {
-  const ServerFailure({required String message, int? statusCode})
-      : super(message: message, statusCode: statusCode);
+  const ServerFailure({required super.message, super.statusCode});
 }
 
 /// Fallo de conectividad (sin red).
 class ConnectionFailure extends AppFailure {
-  const ConnectionFailure({required String message}) : super(message: message);
+  const ConnectionFailure({required super.message});
 }
 
 /// Fallo de caché local.
 class CacheFailure extends AppFailure {
-  const CacheFailure({required String message}) : super(message: message);
+  const CacheFailure({required super.message});
 }
 
 /// Fallo de escáner / cámara.
 class ScannerFailure extends AppFailure {
-  const ScannerFailure({required String message}) : super(message: message);
+  const ScannerFailure({required super.message});
 }
 
 /// Fallo de impresión Bluetooth (postergado).
 class PrintingFailure extends AppFailure {
-  const PrintingFailure({required String message}) : super(message: message);
+  const PrintingFailure({required super.message});
 }

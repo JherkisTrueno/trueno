@@ -23,7 +23,7 @@ void main() {
         precioUnitario: 0,
         precioNivel: 1,
         precios: [],
-      ));
+      ),);
     });
 
     setUp(() {
@@ -38,7 +38,7 @@ void main() {
       when(() => mockRepository.cerrarVenta(any(), any())).thenAnswer((_) async => {
             'venta': {'id': 100, 'total': 50.0},
             'recibo': {'codigo_qr': 'ABC123'},
-          });
+          },);
     });
 
     ProductEntity crearProducto({int stock = 10}) {
@@ -54,8 +54,8 @@ void main() {
         ubicacion: 'tienda',
         activo: true,
         alternativaIds: [],
-        fechaCreacion: DateTime(2026, 1, 1),
-        fechaEdicion: DateTime(2026, 1, 1),
+        fechaCreacion: DateTime(2026),
+        fechaEdicion: DateTime(2026),
       );
     }
 

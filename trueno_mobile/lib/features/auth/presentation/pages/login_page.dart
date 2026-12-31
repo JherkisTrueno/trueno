@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:trueno_mobile/core/constants/app_constants.dart';
@@ -93,7 +93,7 @@ class _LoginPageState extends State<LoginPage> {
                           borderRadius: BorderRadius.circular(20),
                           boxShadow: [
                             BoxShadow(
-                              color: AppTheme.brandPrimary.withOpacity(0.35),
+                              color: AppTheme.brandPrimary.withValues(alpha: 0.35),
                               blurRadius: 24,
                               offset: const Offset(0, 6),
                             ),
@@ -131,7 +131,7 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Center(
+                    const Center(
                       child: Text(
                         'Sistema de Inventario y Ventas · Uyuni',
                         style: TextStyle(
@@ -147,14 +147,14 @@ class _LoginPageState extends State<LoginPage> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppTheme.danger.withOpacity(0.12),
+                          color: AppTheme.danger.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: AppTheme.danger.withOpacity(0.3)),
+                          border: Border.all(color: AppTheme.danger.withValues(alpha: 0.3)),
                         ),
                         child: Row(
                           children: [
                             const Icon(Icons.warning_rounded,
-                                color: AppTheme.danger, size: 20),
+                                color: AppTheme.danger, size: 20,),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
@@ -246,7 +246,7 @@ class _LoginPageState extends State<LoginPage> {
                     // === Mensaje de demora (como CEOS) ===
                     if (isLoading && _demoraDetectada) ...[
                       const SizedBox(height: 14),
-                      Text(
+                      const Text(
                         'Conectando con el servidor, esto puede tardar unos segundos...',
                         textAlign: TextAlign.center,
                         style: TextStyle(
@@ -258,7 +258,7 @@ class _LoginPageState extends State<LoginPage> {
                     const SizedBox(height: 24),
 
                     // === Nota al pie ===
-                    Text(
+                    const Text(
                       'Acceso solo para vendedores de Trueno Motors',
                       textAlign: TextAlign.center,
                       style: TextStyle(

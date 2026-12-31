@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:trueno_mobile/core/constants/app_constants.dart';
 import 'package:trueno_mobile/core/theme/app_theme.dart';
@@ -81,7 +81,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 Row(
                   children: [
                     const Icon(Icons.label,
-                        size: 18, color: AppTheme.brandPrimary),
+                        size: 18, color: AppTheme.brandPrimary,),
                     const SizedBox(width: 8),
                     Text(
                       'Código: ${producto.codigo}',
@@ -124,7 +124,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 Row(
                   children: [
                     const Icon(Icons.category,
-                        size: 18, color: AppTheme.brandPrimary),
+                        size: 18, color: AppTheme.brandPrimary,),
                     const SizedBox(width: 8),
                     Text(
                       producto.categoria ?? 'General',
@@ -183,11 +183,11 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
+                          horizontal: 10, vertical: 6,),
                       decoration: BoxDecoration(
                         color: producto.activo
-                            ? Colors.green.withOpacity(0.2)
-                            : Colors.grey.withOpacity(0.2),
+                            ? Colors.green.withValues(alpha: 0.2)
+                            : Colors.grey.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
@@ -219,15 +219,15 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                     const SizedBox(width: 12),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
+                          horizontal: 10, vertical: 6,),
                       decoration: BoxDecoration(
-                        color: AppTheme.brandPrimary.withOpacity(0.2),
+                        color: AppTheme.brandPrimary.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.location_on, size: 16, color: AppTheme.brandPrimary),
+                          const Icon(Icons.location_on, size: 16, color: AppTheme.brandPrimary),
                           const SizedBox(width: 6),
                           Text(
                             producto.ubicacion.toUpperCase(),
@@ -275,7 +275,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
                               content: Text(
-                                  'Ingreso de stock - próximamente'),
+                                  'Ingreso de stock - próximamente',),
                             ),
                           );
                         },
@@ -299,7 +299,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
                               content: Text(
-                                  'Ajuste de stock - próximamente'),
+                                  'Ajuste de stock - próximamente',),
                             ),
                           );
                         },

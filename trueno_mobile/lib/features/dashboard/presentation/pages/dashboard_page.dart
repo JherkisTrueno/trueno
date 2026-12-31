@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:trueno_mobile/core/constants/app_constants.dart';
@@ -6,6 +6,7 @@ import 'package:trueno_mobile/core/di/service_locator.dart';
 import 'package:trueno_mobile/core/theme/app_theme.dart';
 import 'package:trueno_mobile/core/widgets/fondo_ambiental.dart';
 import 'package:trueno_mobile/features/auth/presentation/providers/auth_provider.dart';
+import 'package:trueno_mobile/features/dashboard/domain/entities/dashboard_entity.dart';
 import 'package:trueno_mobile/features/dashboard/presentation/providers/dashboard_provider.dart';
 
 /// Pantalla de Dashboard con KPIs, estado de caja y acciones rápidas.
@@ -89,7 +90,7 @@ class _DashboardView extends StatelessWidget {
                   children: [
                     CircleAvatar(
                       radius: 20,
-                      backgroundColor: AppTheme.brandPrimary.withOpacity(0.2),
+                      backgroundColor: AppTheme.brandPrimary.withValues(alpha: 0.2),
                       child: Text(
                         nombreUsuario.isNotEmpty ? nombreUsuario[0].toUpperCase() : '?',
                         style: const TextStyle(
@@ -112,7 +113,7 @@ class _DashboardView extends StatelessWidget {
                               color: AppTheme.textPrimary,
                             ),
                           ),
-                          Text(
+                          const Text(
                             'Turno de caja y ventas de hoy',
                             style: TextStyle(
                               fontSize: 13,
@@ -222,14 +223,14 @@ class _DashboardView extends StatelessWidget {
     );
   }
 
-  Widget _buildCajaCard(BuildContext context, DashboardProvider provider, dynamic caja) {
+  Widget _buildCajaCard(BuildContext context, DashboardProvider provider, CashShiftEntity? caja) {
     final abierta = provider.cajaAbierta;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.surfaceElevated,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: abierta ? Colors.green.withOpacity(0.5) : Colors.grey.withOpacity(0.5)),
+        border: Border.all(color: abierta ? Colors.green.withValues(alpha: 0.5) : Colors.grey.withValues(alpha: 0.5)),
       ),
       child: Row(
         children: [
@@ -282,7 +283,7 @@ class _DashboardView extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppTheme.surfaceElevated,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: color.withOpacity(0.3)),
+          border: Border.all(color: color.withValues(alpha: 0.3)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -308,7 +309,7 @@ class _DashboardView extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppTheme.surfaceElevated,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: color.withOpacity(0.3)),
+            border: Border.all(color: color.withValues(alpha: 0.3)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

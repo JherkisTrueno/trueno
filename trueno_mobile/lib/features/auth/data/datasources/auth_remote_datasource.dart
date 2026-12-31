@@ -24,8 +24,10 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         '/auth/login',
         data: {'username': username, 'password': password},
       );
-      final token = response.data['access_token'] as String;
-      final user = UserModel.fromJson(response.data['usuario']).toEntity();
+      final responseData = response.data as Map<String, dynamic>;
+      final token = responseData['access_token'] as String;
+      final user =
+          UserModel.fromJson(responseData['usuario'] as Map<String, dynamic>).toEntity();
       return LoginResultEntity(token: token, user: user);
     } on DioException catch (e) {
       throw _mapError(e);
@@ -36,7 +38,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   Future<UserEntity> getMe() async {
     try {
       final response = await dio.get('/auth/me');
-      return UserModel.fromJson(response.data).toEntity();
+      return UserModel.fromJson(response.data as Map<String, dynamic>).toEntity();
     } on DioException catch (e) {
       throw _mapError(e);
     }
@@ -52,7 +54,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
           if (telefono != null) 'telefono': telefono,
         },
       );
-      return UserModel.fromJson(response.data).toEntity();
+      return UserModel.fromJson(response.data as Map<String, dynamic>).toEntity();
     } on DioException catch (e) {
       throw _mapError(e);
     }

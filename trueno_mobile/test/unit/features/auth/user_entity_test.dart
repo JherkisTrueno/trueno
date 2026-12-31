@@ -11,7 +11,7 @@ void main() {
         rol: 'vendedor',
         activo: true,
         verificado: true,
-        fechaCreacion: DateTime(2026, 1, 1),
+        fechaCreacion: DateTime(2026),
       );
     }
 
@@ -40,7 +40,7 @@ void main() {
         rol: 'vendedor',
         activo: true,
         verificado: true,
-        fechaCreacion: DateTime(2026, 1, 1),
+        fechaCreacion: DateTime(2026),
       );
       expect(u1, isNot(equals(u2)));
     });

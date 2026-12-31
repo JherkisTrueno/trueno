@@ -82,7 +82,6 @@ class AuthRepositoryImpl implements AuthRepository {
       return await _localAuth.authenticate(
         localizedReason: localizedReason,
         options: const AuthenticationOptions(
-          biometricOnly: false,
           stickyAuth: true,
         ),
       );

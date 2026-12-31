@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:trueno_mobile/core/theme/app_theme.dart';
 
@@ -23,7 +23,7 @@ class ShellPrincipal extends StatelessWidget {
         child: NavigationBar(
           height: 68,
           backgroundColor: AppTheme.surfaceElevated,
-          indicatorColor: AppTheme.brandPrimary.withOpacity(0.18),
+          indicatorColor: AppTheme.brandPrimary.withValues(alpha: 0.18),
           selectedIndex: navigationShell.currentIndex,
           onDestinationSelected: (index) {
             navigationShell.goBranch(

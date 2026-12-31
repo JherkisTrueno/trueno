@@ -54,6 +54,7 @@ dependencies:
   # Compartir ticket (fallback impresión)
   share_plus: ^9.0.0
 
+  material_ui: any
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -64,7 +65,7 @@ dev_dependencies:
   freezed: ^2.5.2
   json_serializable: ^6.8.0
   hive_generator: ^2.0.1
-  very_good_analysis: ^5.1.0
+  flutter_lints: ^4.0.0
 
 flutter:
   uses-material-design: true

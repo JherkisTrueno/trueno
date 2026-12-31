@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:trueno_mobile/core/theme/app_theme.dart';
@@ -87,7 +87,7 @@ class _PosPaymentPageState extends State<PosPaymentPage> {
                         onPressed: pos.total > 0 && (_metodo != 'efectivo' || _vuelto >= 0)
                             ? () async {
                                 final res = await pos.cerrarVenta(_metodo);
-                                if (res != null && mounted) {
+                                if (res != null && context.mounted) {
                                   context.go('/');
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(content: Text('Venta #${res['venta']['id']} cerrada - Bs ${res['venta']['total']}')),
@@ -120,7 +120,7 @@ class _PosPaymentPageState extends State<PosPaymentPage> {
         ),
         selected: seleccionado,
         onSelected: (_) => setState(() { _metodo = valor; }),
-        selectedColor: AppTheme.brandPrimary.withOpacity(0.3),
+        selectedColor: AppTheme.brandPrimary.withValues(alpha: 0.3),
       ),
     );
   }

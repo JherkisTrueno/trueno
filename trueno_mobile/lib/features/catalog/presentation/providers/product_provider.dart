@@ -66,7 +66,6 @@ class ProductProvider extends ChangeNotifier {
 
     try {
       final productos = await listarProductosUseCase(
-        skip: 0,
         limit: 50,
         buscar: buscar,
         soloActivos: soloActivos,

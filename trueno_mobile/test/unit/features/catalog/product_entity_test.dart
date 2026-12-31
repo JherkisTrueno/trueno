@@ -20,15 +20,15 @@ void main() {
         ubicacion: 'tienda',
         activo: true,
         alternativaIds: [],
-        fechaCreacion: DateTime(2026, 1, 1),
-        fechaEdicion: DateTime(2026, 1, 1),
+        fechaCreacion: DateTime(2026),
+        fechaEdicion: DateTime(2026),
       );
     }
 
     test('stockBajo es true cuando stock <= stockMinimo', () {
-      expect(crearProducto(stock: 5, stockMinimo: 5).stockBajo, true);
-      expect(crearProducto(stock: 3, stockMinimo: 5).stockBajo, true);
-      expect(crearProducto(stock: 10, stockMinimo: 5).stockBajo, false);
+      expect(crearProducto(stock: 5).stockBajo, true);
+      expect(crearProducto(stock: 3).stockBajo, true);
+      expect(crearProducto().stockBajo, false);
     });
 
     test('sinStock es true cuando stock == 0', () {
@@ -38,7 +38,7 @@ void main() {
 
     test('tieneVentasSinStock es true cuando ventasSinStock > 0', () {
       expect(crearProducto(ventasSinStock: 2).tieneVentasSinStock, true);
-      expect(crearProducto(ventasSinStock: 0).tieneVentasSinStock, false);
+      expect(crearProducto().tieneVentasSinStock, false);
     });
 
     test('toString contiene información clave', () {

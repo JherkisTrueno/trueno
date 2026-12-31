@@ -1,6 +1,5 @@
 import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
-import 'package:trueno_mobile/core/constants/app_constants.dart';
 import 'package:trueno_mobile/core/network/api_client.dart';
 import 'package:trueno_mobile/core/storage/secure_storage.dart';
 import 'package:trueno_mobile/core/services/image_service.dart';
@@ -21,16 +20,7 @@ import 'package:trueno_mobile/features/catalog/presentation/providers/product_pr
 import 'package:trueno_mobile/features/dashboard/presentation/providers/dashboard_provider.dart';
 import 'package:trueno_mobile/features/alerts/presentation/providers/alerts_provider.dart';
 import 'package:trueno_mobile/features/cash_register/presentation/providers/cash_register_provider.dart';
-import 'package:trueno_mobile/features/inventory/data/datasources/inventory_remote_datasource.dart';
-import 'package:trueno_mobile/features/inventory/data/repositories/inventory_repository_impl.dart';
-import 'package:trueno_mobile/features/inventory/domain/repositories/inventory_repository.dart';
-import 'package:trueno_mobile/features/inventory/domain/usecases/ingresar_stock_usecase.dart';
 import 'package:trueno_mobile/features/inventory/presentation/providers/inventory_provider.dart';
-import 'package:trueno_mobile/features/pos/data/datasources/pos_remote_datasource.dart';
-import 'package:trueno_mobile/features/pos/data/repositories/pos_repository_impl.dart';
-import 'package:trueno_mobile/features/pos/domain/repositories/pos_repository.dart';
-import 'package:trueno_mobile/features/pos/domain/usecases/abrir_venta_usecase.dart';
-import 'package:trueno_mobile/features/pos/domain/usecases/agregar_producto_venta_usecase.dart';
 import 'package:trueno_mobile/features/pos/presentation/providers/pos_provider.dart';
 import 'package:trueno_mobile/features/scanner/data/repositories/scanner_repository_impl.dart';
 import 'package:trueno_mobile/features/scanner/domain/repositories/scanner_repository.dart';

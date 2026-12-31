@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -136,7 +136,6 @@ final GoRouter _router = GoRouter(
     GoRoute(
       path: AppRoutes.login,
       builder: (context, state) => const FondoAmbiental(
-        conBurbujas: true,
         child: LoginPage(),
       ),
     ),
@@ -181,14 +180,14 @@ final GoRouter _router = GoRouter(
             path: AppRoutes.home,
             builder: (context, state) => const DashboardPage(),
           ),
-        ]),
+        ],),
         // Pestaña 2: Productos (catálogo)
         StatefulShellBranch(routes: [
           GoRoute(
             path: AppRoutes.products,
             builder: (context, state) => const ProductListPage(),
           ),
-        ]),
+        ],),
         // Pestaña 3: POS (punto de venta + pago)
         StatefulShellBranch(routes: [
           GoRoute(
@@ -201,21 +200,21 @@ final GoRouter _router = GoRouter(
               ),
             ],
           ),
-        ]),
+        ],),
         // Pestaña 4: Inventario
         StatefulShellBranch(routes: [
           GoRoute(
             path: AppRoutes.inventory,
             builder: (context, state) => const InventoryPage(),
           ),
-        ]),
+        ],),
         // Pestaña 5: Alertas
         StatefulShellBranch(routes: [
           GoRoute(
             path: AppRoutes.alerts,
             builder: (context, state) => const AlertsPage(),
           ),
-        ]),
+        ],),
       ],
     ),
   ],

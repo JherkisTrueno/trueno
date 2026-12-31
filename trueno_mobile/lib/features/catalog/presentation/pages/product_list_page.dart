@@ -1,15 +1,13 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:trueno_mobile/core/constants/app_constants.dart';
 import 'package:trueno_mobile/core/theme/app_theme.dart';
 import 'package:trueno_mobile/core/widgets/fondo_ambiental.dart';
-import 'package:trueno_mobile/features/catalog/domain/entities/product_entity.dart';
 import 'package:trueno_mobile/features/catalog/presentation/providers/product_provider.dart';
 import 'package:trueno_mobile/features/catalog/presentation/widgets/product_card.dart';
-import 'package:trueno_mobile/features/scanner/presentation/providers/scanner_provider.dart';
 
 /// Pantalla de listado de productos con búsqueda y filtros.
 class ProductListPage extends StatefulWidget {
@@ -30,7 +28,6 @@ class _ProductListPageState extends State<ProductListPage> {
   Timer? _busquedaDebounce;
 
   ProductProvider get _productProvider => context.read<ProductProvider>();
-  ScannerProvider get _scannerProvider => context.read<ScannerProvider>();
 
   @override
   void initState() {
@@ -126,7 +123,6 @@ class _ProductListPageState extends State<ProductListPage> {
             padding: const EdgeInsets.all(12),
             child: TextField(
               controller: _searchController,
-              autofocus: false,
               textInputAction: TextInputAction.search,
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
@@ -175,7 +171,7 @@ class _ProductListPageState extends State<ProductListPage> {
                       setState(() => _soloActivos = val);
                       _buscar();
                     },
-                    selectedColor: AppTheme.brandPrimary.withOpacity(0.3),
+                    selectedColor: AppTheme.brandPrimary.withValues(alpha: 0.3),
                   ),
                   ChoiceChip(
                     label: const Text('Con imagen'),
@@ -184,7 +180,7 @@ class _ProductListPageState extends State<ProductListPage> {
                       setState(() => _soloConImagen = val);
                       _buscar();
                     },
-                    selectedColor: AppTheme.brandPrimary.withOpacity(0.3),
+                    selectedColor: AppTheme.brandPrimary.withValues(alpha: 0.3),
                   ),
                   if (_productProvider.categorias.isNotEmpty) ..._productProvider
                       .categorias
@@ -197,9 +193,9 @@ class _ProductListPageState extends State<ProductListPage> {
                               });
                               _buscar();
                             },
-                            selectedColor: AppTheme.brandPrimary.withOpacity(0.3),
-                          ))
-                      .toList(),
+                            selectedColor: AppTheme.brandPrimary.withValues(alpha: 0.3),
+                          ),)
+                      ,
                 ],
               ),
             ),
@@ -214,7 +210,7 @@ class _ProductListPageState extends State<ProductListPage> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         const Icon(Icons.error_outline,
-                            size: 60, color: Colors.redAccent),
+                            size: 60, color: Colors.redAccent,),
                         const SizedBox(height: 16),
                         Text(
                           provider.error!.message,

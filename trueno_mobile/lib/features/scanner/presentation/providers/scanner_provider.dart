@@ -1,8 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:get_it/get_it.dart';
 import 'package:trueno_mobile/features/scanner/data/repositories/scanner_repository_impl.dart';
 import 'package:trueno_mobile/features/scanner/domain/entities/scan_result_entity.dart';
-import 'package:trueno_mobile/features/scanner/domain/repositories/scanner_repository.dart';
 import 'package:trueno_mobile/features/scanner/domain/usecases/escaneear_codigo_usecase.dart';
 
 /// Proveedor de estado para el escáner de códigos de barras.

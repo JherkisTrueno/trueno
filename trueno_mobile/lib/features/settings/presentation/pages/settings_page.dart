@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
@@ -80,7 +80,7 @@ class _SettingsPageState extends State<SettingsPage> {
         SnackBar(
           content: Text(ok
               ? 'Perfil actualizado correctamente'
-              : auth.error?.message ?? 'Error al actualizar el perfil'),
+              : auth.error?.message ?? 'Error al actualizar el perfil',),
           backgroundColor: ok ? AppTheme.success : AppTheme.danger,
         ),
       );
@@ -100,7 +100,7 @@ class _SettingsPageState extends State<SettingsPage> {
         SnackBar(
           content: Text(valor
               ? 'Biometría habilitada. Podrás entrar con tu huella.'
-              : 'Biometría deshabilitada.'),
+              : 'Biometría deshabilitada.',),
           backgroundColor: valor ? AppTheme.success : AppTheme.textSecondary,
         ),
       );
@@ -188,7 +188,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   children: [
                     CircleAvatar(
                       radius: 40,
-                      backgroundColor: AppTheme.brandPrimary.withOpacity(0.15),
+                      backgroundColor: AppTheme.brandPrimary.withValues(alpha: 0.15),
                       child: Text(
                         nombre.isNotEmpty ? nombre[0].toUpperCase() : '?',
                         style: const TextStyle(
@@ -211,7 +211,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     const SizedBox(height: 4),
                     Text(
                       '@$username',
-                      style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+                      style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 12),
@@ -219,10 +219,10 @@ class _SettingsPageState extends State<SettingsPage> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                       decoration: BoxDecoration(
-                        color: (esAdmin ? AppTheme.purple : AppTheme.brandPrimary).withOpacity(0.15),
+                        color: (esAdmin ? AppTheme.purple : AppTheme.brandPrimary).withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: (esAdmin ? AppTheme.purple : AppTheme.brandPrimary).withOpacity(0.4),
+                          color: (esAdmin ? AppTheme.purple : AppTheme.brandPrimary).withValues(alpha: 0.4),
                         ),
                       ),
                       child: Row(
@@ -334,7 +334,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   secondary: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: AppTheme.brandPrimary.withOpacity(0.1),
+                      color: AppTheme.brandPrimary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Icon(Icons.fingerprint, color: AppTheme.brandPrimary),
@@ -347,10 +347,10 @@ class _SettingsPageState extends State<SettingsPage> {
                     _biometriaHabilitada
                         ? 'Entra con tu huella o rostro'
                         : 'Habilita el acceso rápido con biometría',
-                    style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                    style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                   ),
                   value: _biometriaHabilitada,
-                  activeColor: AppTheme.brandPrimary,
+                  activeThumbColor: AppTheme.brandPrimary,
                   onChanged: _cargandoBiometria ? null : _toggleBiometria,
                 ),
               ),
@@ -371,7 +371,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       leading: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: AppTheme.info.withOpacity(0.1),
+                          color: AppTheme.info.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Icon(Icons.info_outline, color: AppTheme.info),
@@ -382,11 +382,11 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                       subtitle: Text(
                         _appVersion,
-                        style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                        style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                       ),
                       trailing: Text(
                         AppConstants.apiBaseUrl.replaceFirst('https://', ''),
-                        style: TextStyle(fontSize: 10, color: AppTheme.textMuted),
+                        style: const TextStyle(fontSize: 10, color: AppTheme.textMuted),
                       ),
                     ),
                     const Divider(height: 1, color: AppTheme.borderSubtle),
@@ -394,7 +394,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       leading: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: AppTheme.brandPrimary.withOpacity(0.1),
+                          color: AppTheme.brandPrimary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Icon(Icons.system_update_alt, color: AppTheme.brandPrimary),
@@ -403,7 +403,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         'Comprobar actualizaciones',
                         style: TextStyle(fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
                       ),
-                      subtitle: Text(
+                      subtitle: const Text(
                         'Busca nuevas versiones disponibles',
                         style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                       ),

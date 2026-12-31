@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:trueno_mobile/core/errors/app_failure.dart';
-import 'package:trueno_mobile/features/auth/domain/entities/login_result_entity.dart';
 import 'package:trueno_mobile/features/auth/domain/entities/user_entity.dart';
 import 'package:trueno_mobile/features/auth/domain/usecases/login_usecase.dart';
 import 'package:trueno_mobile/features/auth/domain/usecases/logout_usecase.dart';

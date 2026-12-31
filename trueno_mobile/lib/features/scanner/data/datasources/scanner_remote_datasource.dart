@@ -1,4 +1,3 @@
-import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:trueno_mobile/features/scanner/domain/entities/scan_result_entity.dart';
 
 /// Datasource del escáner usando mobile_scanner (Google ML Kit).

@@ -1,6 +1,4 @@
 import 'package:dio/dio.dart';
-import 'package:trueno_mobile/core/errors/app_failure.dart';
-import 'package:trueno_mobile/core/network/api_client.dart';
 import 'package:trueno_mobile/features/pos/domain/entities/cart_item_entity.dart';
 
 abstract class PosRemoteDataSource {
@@ -26,7 +24,7 @@ class PosRemoteDataSourceImpl implements PosRemoteDataSource {
       'producto_id': item.productoId,
       'cantidad': item.cantidad,
       'precio_unitario': item.precioUnitario,
-    });
+    },);
   }
 
   @override
@@ -40,6 +38,6 @@ class PosRemoteDataSourceImpl implements PosRemoteDataSource {
       '/ventas/$ventaId/cerrar',
       data: {'metodo_pago': metodoPago},
     );
-    return Map<String, dynamic>.from(response.data);
+    return Map<String, dynamic>.from(response.data as Map);
   }
 }

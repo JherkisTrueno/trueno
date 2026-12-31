@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:trueno_mobile/core/constants/app_constants.dart';
@@ -227,7 +227,7 @@ class _InventoryPageState extends State<InventoryPage> with SingleTickerProvider
           ),
           if (_productoId == 0) ...[
             const SizedBox(height: 12),
-            Text(
+            const Text(
               'Busca o escanea un producto primero',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
@@ -252,7 +252,7 @@ class _InventoryPageState extends State<InventoryPage> with SingleTickerProvider
 
   Widget _campoMotivo() {
     return DropdownButtonFormField<String>(
-      value: _motivo,
+      initialValue: _motivo,
       dropdownColor: AppTheme.surfaceContainer,
       style: const TextStyle(color: AppTheme.textPrimary),
       decoration: const InputDecoration(
@@ -270,7 +270,7 @@ class _InventoryPageState extends State<InventoryPage> with SingleTickerProvider
 
   Widget _campoUbicacion() {
     return DropdownButtonFormField<String>(
-      value: _ubicacion,
+      initialValue: _ubicacion,
       dropdownColor: AppTheme.surfaceContainer,
       style: const TextStyle(color: AppTheme.textPrimary),
       decoration: const InputDecoration(

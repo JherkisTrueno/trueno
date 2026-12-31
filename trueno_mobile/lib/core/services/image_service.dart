@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image/image.dart' as img;
-import 'package:trueno_mobile/core/network/api_client.dart';
 import 'package:get_it/get_it.dart';
 
 class ImageService {

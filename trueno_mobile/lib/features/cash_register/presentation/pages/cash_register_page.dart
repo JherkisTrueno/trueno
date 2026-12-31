@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:trueno_mobile/core/constants/app_constants.dart';
@@ -145,7 +145,7 @@ class _CashRegisterView extends StatelessWidget {
                           style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.orange),
                         ),
                       ),
-                    )),
+                    ),),
             ],
           );
         },
@@ -260,7 +260,7 @@ class _CashRegisterView extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: categoria,
+                initialValue: categoria,
                 dropdownColor: AppTheme.surfaceDark,
                 decoration: InputDecoration(
                   labelText: 'Categoría',

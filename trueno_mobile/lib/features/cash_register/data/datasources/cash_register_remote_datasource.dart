@@ -62,7 +62,7 @@ class CashRegisterRemoteDataSourceImpl implements CashRegisterRemoteDataSource {
       'monto': monto,
       'categoria': categoria,
       'motivo': motivo,
-    });
+    },);
     return CashWithdrawalModel.fromJson(response.data as Map<String, dynamic>);
   }
 
@@ -71,7 +71,7 @@ class CashRegisterRemoteDataSourceImpl implements CashRegisterRemoteDataSource {
     final response = await dio.get('/caja/retiros', queryParameters: {
       if (fechaDesde != null) 'fecha_desde': fechaDesde.toIso8601String().split('T')[0],
       if (fechaHasta != null) 'fecha_hasta': fechaHasta.toIso8601String().split('T')[0],
-    });
+    },);
     final data = response.data as Map<String, dynamic>;
     final retiros = data['retiros'] as List<dynamic>? ?? [];
     return retiros.map((j) => CashWithdrawalModel.fromJson(j as Map<String, dynamic>)).toList();

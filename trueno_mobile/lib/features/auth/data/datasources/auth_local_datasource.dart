@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:trueno_mobile/core/errors/app_failure.dart';
 import 'package:trueno_mobile/core/storage/secure_storage.dart';
 import 'package:trueno_mobile/features/auth/data/models/user_model.dart';
 import 'package:trueno_mobile/features/auth/domain/entities/user_entity.dart';
