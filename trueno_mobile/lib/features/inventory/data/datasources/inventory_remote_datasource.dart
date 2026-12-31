@@ -34,17 +34,21 @@ class InventoryRemoteDataSourceImpl implements InventoryRemoteDataSource {
   Future<List<InventoryMovementEntity>> obtenerHistorial(int productoId) async {
     final res = await dio.get('/productos/$productoId/historial');
     final responseData = res.data as Map<String, dynamic>;
+    final producto = responseData['producto'] as Map<String, dynamic>? ?? {};
     final data = (responseData['movimientos'] ?? []) as List<dynamic>;
+    final prodId = (producto['id'] as num?)?.toInt() ?? productoId;
+    final prodNombre = producto['nombre'] as String? ?? '';
+    final prodCodigo = producto['codigo'] as String? ?? '';
     return data.map((j) {
       final json = j as Map<String, dynamic>;
       return InventoryMovementEntity(
         id: json['id'] as int,
-        productoId: json['producto_id'] as int,
-        nombreProducto: json['nombre_producto'] as String,
-        codigoProducto: json['codigo_producto'] as String,
+        productoId: (json['producto_id'] as num?)?.toInt() ?? prodId,
+        nombreProducto: json['nombre_producto'] as String? ?? prodNombre,
+        codigoProducto: json['codigo_producto'] as String? ?? prodCodigo,
         tipo: json['tipo'] as String,
         motivo: json['motivo'] as String,
-        cantidad: json['cantidad'] as int,
+        cantidad: (json['cantidad'] as num?)?.toInt() ?? 0,
         referenciaId: json['referencia_id']?.toString(),
         usuarioNombre: json['usuario_nombre'] as String?,
         fecha: DateTime.parse(json['fecha'] as String),

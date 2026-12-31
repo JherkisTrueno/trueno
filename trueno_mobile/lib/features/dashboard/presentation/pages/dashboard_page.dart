@@ -134,22 +134,22 @@ class _DashboardView extends StatelessWidget {
                 // KPIs de ventas
                 const Text(
                   'Ventas',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppTheme.chrome),
                 ),
                 const SizedBox(height: 12),
                 Row(
                   children: [
                     _buildKpiCard('Hoy', _fmtBs(datos.ventasHoy), '${datos.ventasHoyCantidad} transacciones', AppTheme.brandPrimary),
                     const SizedBox(width: 12),
-                    _buildKpiCard('Última semana', _fmtBs(datos.ventasUltimaSemana), '${datos.ventasUltimaSemanaCantidad} ventas', Colors.cyan),
+                    _buildKpiCard('Última semana', _fmtBs(datos.ventasUltimaSemana), '${datos.ventasUltimaSemanaCantidad} ventas', AppTheme.info),
                   ],
                 ),
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    _buildKpiCard('Último mes', _fmtBs(datos.ventasUltimoMes), '${datos.ventasUltimoMesCantidad} ventas', Colors.amber),
+                    _buildKpiCard('Último mes', _fmtBs(datos.ventasUltimoMes), '${datos.ventasUltimoMesCantidad} ventas', AppTheme.warning),
                     const SizedBox(width: 12),
-                    _buildKpiCard('Promedio diario', _fmtBs(datos.promedioDiario), 'Bs/día', Colors.purpleAccent),
+                    _buildKpiCard('Promedio diario', _fmtBs(datos.promedioDiario), 'Bs/día', AppTheme.brandAccent),
                   ],
                 ),
                 const SizedBox(height: 24),
@@ -157,7 +157,7 @@ class _DashboardView extends StatelessWidget {
                 // Alertas
                 const Text(
                   'Alertas de Inventario',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppTheme.chrome),
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -166,7 +166,7 @@ class _DashboardView extends StatelessWidget {
                       'Stock Bajo',
                       datos.productosStockBajo,
                       Icons.warning_amber,
-                      Colors.orange,
+                      AppTheme.warning,
                       () => context.go(AppRoutes.alerts),
                     ),
                     const SizedBox(width: 12),
@@ -174,7 +174,7 @@ class _DashboardView extends StatelessWidget {
                       'Sin Stock Vendidos',
                       datos.productosVentasSinStock,
                       Icons.remove_shopping_cart,
-                      Colors.redAccent,
+                      AppTheme.danger,
                       () => context.go(AppRoutes.alerts),
                     ),
                   ],

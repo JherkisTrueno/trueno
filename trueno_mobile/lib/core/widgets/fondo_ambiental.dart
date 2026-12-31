@@ -50,7 +50,7 @@ class _FondoAmbientalState extends State<FondoAmbiental>
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: const Color(0xFF0F1419),
+      color: const Color(0xFF050705),
       child: Stack(
         fit: StackFit.expand,
         children: [

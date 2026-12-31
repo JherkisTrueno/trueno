@@ -72,7 +72,7 @@ class _LoginPageState extends State<LoginPage> {
     return Scaffold(
       backgroundColor: AppTheme.surfaceDark,
       body: GestureDetector(
-        onTap: () => FocusScope.of(context).unfocus,
+        onTap: () => FocusScope.of(context).unfocus(),
         behavior: HitTestBehavior.translucent,
         child: SafeArea(
           child: Center(
@@ -87,14 +87,18 @@ class _LoginPageState extends State<LoginPage> {
                     // === Logo de la tienda ===
                     Center(
                       child: Container(
-                        width: 88,
-                        height: 88,
+                        width: 96,
+                        height: 96,
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(
+                            color: AppTheme.brandPrimary.withValues(alpha: 0.45),
+                            width: 1.5,
+                          ),
                           boxShadow: [
                             BoxShadow(
-                              color: AppTheme.brandPrimary.withValues(alpha: 0.35),
-                              blurRadius: 24,
+                              color: AppTheme.brandPrimary.withValues(alpha: 0.25),
+                              blurRadius: 28,
                               offset: const Offset(0, 6),
                             ),
                           ],
@@ -126,7 +130,7 @@ class _LoginPageState extends State<LoginPage> {
                           fontSize: 26,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.5,
-                          color: AppTheme.textPrimary,
+                          color: AppTheme.chrome,
                         ),
                       ),
                     ),

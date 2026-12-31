@@ -3,6 +3,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:trueno_mobile/core/constants/app_constants.dart';
+import 'package:trueno_mobile/core/services/update_dialog.dart';
+import 'package:trueno_mobile/core/services/update_service.dart';
 import 'package:trueno_mobile/core/theme/app_theme.dart';
 import 'package:trueno_mobile/features/auth/presentation/providers/auth_provider.dart';
 
@@ -408,10 +410,20 @@ class _SettingsPageState extends State<SettingsPage> {
                         style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                       ),
                       trailing: const Icon(Icons.chevron_right, size: 20, color: AppTheme.textMuted),
-                      onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Ya tienes la versión más reciente')),
-                        );
+                      onTap: () async {
+                        final res = await UpdateService().verificarActualizacion();
+                        if (!context.mounted) return;
+                        if (res.hayActualizacion) {
+                          await UpdateDialog.mostrar(context, res);
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                res.mensaje ?? 'Ya tienes la versión más reciente',
+                              ),
+                            ),
+                          );
+                        }
                       },
                     ),
                   ],

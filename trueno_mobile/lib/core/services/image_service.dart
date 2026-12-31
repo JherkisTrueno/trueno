@@ -17,13 +17,21 @@ class ImageService {
     return await _picker.pickImage(source: ImageSource.gallery, imageQuality: 80, maxWidth: 1600);
   }
 
-  /// Comprime una imagen a máximo 800px de ancho, calidad 80%.
+  /// Optimiza imágenes grandes para catálogo (máx 1600px, calidad 88) sin reescalar fotos pequeñas.
   Future<List<int>> comprimir(XFile archivo) async {
     final bytes = await archivo.readAsBytes();
     final imagen = img.decodeImage(bytes);
     if (imagen == null) return bytes;
-    final redimensionada = img.copyResize(imagen, width: 800);
-    return img.encodeJpg(redimensionada, quality: 80);
+    const maxDim = 1600;
+    final needsResize = imagen.width > maxDim || imagen.height > maxDim;
+    if (!needsResize && bytes.length <= 450 * 1024) return bytes;
+    final procesada = needsResize
+        ? (imagen.width >= imagen.height
+            ? img.copyResize(imagen, width: maxDim)
+            : img.copyResize(imagen, height: maxDim))
+        : imagen;
+    final jpg = img.encodeJpg(procesada, quality: 88);
+    return jpg.length < bytes.length ? jpg : bytes;
   }
 
   /// Sube una imagen al backend y retorna la URL pública.

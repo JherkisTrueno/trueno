@@ -74,6 +74,7 @@ class _TruenoAppState extends State<TruenoApp> with WidgetsBindingObserver {
 
   void _sincronizarDatos() {
     try {
+      if (!locator<AuthProvider>().isAuthenticated) return;
       locator<DashboardProvider>().cargar();
       locator<AlertsProvider>().cargar();
       locator<CashRegisterProvider>().cargarRetiros();
@@ -115,6 +116,7 @@ class _TruenoAppState extends State<TruenoApp> with WidgetsBindingObserver {
 /// Router con shell de navegación inferior (5 pestañas) + rutas a pantalla completa.
 final GoRouter _router = GoRouter(
   initialLocation: AppRoutes.login,
+  refreshListenable: locator<AuthProvider>(),
   redirect: (context, state) {
     final auth = context.read<AuthProvider>();
     final isLoggedIn = auth.isAuthenticated;

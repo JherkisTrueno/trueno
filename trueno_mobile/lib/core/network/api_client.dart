@@ -35,22 +35,7 @@ class ApiClient {
         return handler.next(options);
       },
       onError: (DioException error, handler) async {
-        // Reintento automático en 401 (una sola vez)
-        if (error.response?.statusCode == 401) {
-          final opts = error.requestOptions;
-          // Evitar bucle infinito: solo reintentar si no es login
-          if (!opts.path.contains('/auth/login')) {
-            try {
-              final token = await secureStorage.readToken();
-              if (token != null && token.isNotEmpty) {
-                opts.headers['Authorization'] = 'Bearer $token';
-                final retry = await _dio.fetch(opts);
-                return handler.resolve(retry);
-              }
-            } catch (_) {}
-          }
-        }
-        // Mapear errores de Dio a AppFailure
+        // Mapear errores de Dio a AppFailure (evita bucles infinitos de reintento con JWT expirado)
         final failure = _mapDioError(error);
         return handler.reject(DioException(
           requestOptions: error.requestOptions,
