@@ -56,8 +56,88 @@ class UpdateCheckResult {
 ///   "actualizacion_obligatoria": false
 /// }
 /// ```
+class _ReleaseGitHub {
+  final String version;
+  final String apkUrl;
+  const _ReleaseGitHub({required this.version, required this.apkUrl});
+}
+
 class UpdateService {
   final Dio _dio = GetIt.instance<Dio>();
+
+  static const String _repo = 'JherkisTrueno/trueno';
+  static const String _apkAsset = 'app-arm64-v8a-release.apk';
+
+  static String _normalizarVersion(String tag) {
+    final limpio = tag.trim();
+    if (limpio.toLowerCase().startsWith('v')) return limpio.substring(1);
+    return limpio;
+  }
+
+  /// Consulta GitHub directamente para detectar la última release publicada.
+  /// Así la detección no depende de que el backend pueda consultar GitHub.
+  Future<_ReleaseGitHub?> _ultimaReleaseGitHub() async {
+    final client = Dio(
+      BaseOptions(
+        followRedirects: false,
+        validateStatus: (status) => status != null && status < 400,
+        connectTimeout: const Duration(seconds: 8),
+        receiveTimeout: const Duration(seconds: 8),
+        headers: {'User-Agent': 'trueno-mobile'},
+      ),
+    );
+
+    // 1) Redirect de github.com/releases/latest (sin límite de tasa de la API)
+    try {
+      final resp = await client.get<dynamic>(
+        'https://github.com/$_repo/releases/latest',
+      );
+      final location = resp.headers.value('location') ?? '';
+      const marker = '/releases/tag/';
+      if (location.contains(marker)) {
+        final tag = location
+            .split(marker)[1]
+            .split('/')
+            .first
+            .split('?')
+            .first;
+        final version = _normalizarVersion(tag);
+        if (version.isNotEmpty) {
+          return _ReleaseGitHub(
+            version: version,
+            apkUrl: 'https://github.com/$_repo/releases/download/$tag/$_apkAsset',
+          );
+        }
+      }
+    } catch (_) {
+      // Continúa con la API como respaldo
+    }
+
+    // 2) Respaldo: API pública de releases de GitHub
+    try {
+      final resp = await client.get<Map<String, dynamic>>(
+        'https://api.github.com/repos/$_repo/releases/latest',
+      );
+      final data = resp.data;
+      final tag = (data?['tag_name'] as String?) ?? '';
+      final version = _normalizarVersion(tag);
+      if (version.isEmpty) return null;
+      var apkUrl =
+          'https://github.com/$_repo/releases/download/$tag/$_apkAsset';
+      final assets = (data?['assets'] as List<dynamic>?) ?? const [];
+      for (final a in assets) {
+        final asset = a as Map<String, dynamic>;
+        final url = asset['browser_download_url'];
+        if (asset['name'] == _apkAsset && url is String) {
+          apkUrl = url;
+          break;
+        }
+      }
+      return _ReleaseGitHub(version: version, apkUrl: apkUrl);
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Obtiene la versión instalada de la app.
   Future<String> obtenerVersionInstalada() async {
@@ -86,20 +166,49 @@ class UpdateService {
   }
 
   /// Verifica si hay una actualización disponible.
+  ///
+  /// Toma la versión más reciente entre el backend (`/app/version`) y la
+  /// última release publicada en GitHub, de modo que una release nueva se
+  /// detecta aunque el backend reporte una versión desactualizada.
   Future<UpdateCheckResult> verificarActualizacion() async {
     try {
       final versionInstalada = await obtenerVersionInstalada();
 
-      final response = await _dio.get('/app/version');
-      final data = response.data as Map<String, dynamic>;
+      Map<String, dynamic>? backend;
+      try {
+        final response = await _dio.get('/app/version');
+        backend = response.data as Map<String, dynamic>;
+      } catch (_) {
+        backend = null;
+      }
 
-      final versionMinima = data['version_minima'] as String?;
-      final versionNueva = data['version_actual'] as String?;
-      final urlDescarga = data['url_descarga'] as String?;
-      final obligatoria = data['actualizacion_obligatoria'] as bool? ?? false;
+      final release = await _ultimaReleaseGitHub();
 
-      if (versionNueva == null) {
-        return UpdateCheckResult.sinActualizacion(versionInstalada);
+      var versionNueva = (backend?['version_actual'] as String?)?.trim();
+      var urlDescarga = (backend?['url_descarga'] as String?)?.trim();
+      final versionMinima = backend?['version_minima'] as String?;
+      final obligatoriaBackend =
+          backend?['actualizacion_obligatoria'] as bool? ?? false;
+
+      if (release != null) {
+        if (versionNueva == null || versionNueva.isEmpty) {
+          versionNueva = release.version;
+          urlDescarga = release.apkUrl;
+        } else if (compararVersiones(release.version, versionNueva) > 0) {
+          // GitHub tiene una release más nueva que la reportada por el backend
+          versionNueva = release.version;
+          urlDescarga = release.apkUrl;
+        } else if (urlDescarga == null ||
+            urlDescarga.isEmpty ||
+            !urlDescarga.toLowerCase().contains('.apk')) {
+          urlDescarga = release.apkUrl;
+        }
+      }
+
+      if (versionNueva == null || versionNueva.isEmpty) {
+        return UpdateCheckResult.error(
+          'No se pudo verificar actualizaciones (sin conexión).',
+        );
       }
 
       // Si la versión instalada es menor que la disponible, hay actualización
@@ -107,19 +216,22 @@ class UpdateService {
 
       // Si hay versión mínima y la instalada es menor, es obligatoria
       final esMenorQueMinima = versionMinima != null &&
+          versionMinima.isNotEmpty &&
           compararVersiones(versionInstalada, versionMinima) < 0;
 
       return UpdateCheckResult(
         hayActualizacion: esMenor,
-        obligatoria: obligatoria || esMenorQueMinima,
+        obligatoria: obligatoriaBackend || esMenorQueMinima,
         versionActual: versionInstalada,
         versionMinima: versionMinima,
         versionNueva: versionNueva,
         urlDescarga: urlDescarga,
       );
     } catch (e) {
-      // Si el endpoint no existe o falla, no bloqueamos la app
-      return UpdateCheckResult.error('No se pudo verificar actualizaciones: ${e.toString()}');
+      // Si falla todo, no bloqueamos la app
+      return UpdateCheckResult.error(
+        'No se pudo verificar actualizaciones: ${e.toString()}',
+      );
     }
   }
 

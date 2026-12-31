@@ -117,31 +117,60 @@ def _config_valor(clave_cfg: str, env_key: str) -> str:
     return os.getenv(env_key, "").strip()
 
 
+def _normalizar_tag(tag: str) -> str:
+    limpio = (tag or "").strip().lstrip("/")
+    return limpio[1:] if limpio.lower().startswith("v") else limpio
+
+
 def _ultima_version_github() -> str:
-    """Detecta la última versión publicada en GitHub Releases (caché de 5 min)."""
+    """Detecta la última versión publicada en GitHub Releases (caché de 5 min).
+
+    Usa primero el redirect de github.com/releases/latest (sin límite de tasa de la API)
+    y como respaldo la API de GitHub. Si todo falla, mantiene la última versión conocida.
+    """
     ahora = time.time()
     if ahora < float(_github_version_cache["expira"]):
         return str(_github_version_cache["ultimo"] or _github_version_cache["valor"])
+
+    valor = ""
     try:
         import requests
 
         r = requests.get(
-            f"https://api.github.com/repos/{_GITHUB_REPO}/releases/latest",
-            timeout=4,
-            headers={"Accept": "application/vnd.github+json", "User-Agent": "trueno-backend"},
+            f"https://github.com/{_GITHUB_REPO}/releases/latest",
+            timeout=5,
+            allow_redirects=False,
+            headers={"User-Agent": "trueno-backend"},
         )
-        r.raise_for_status()
-        tag = str(r.json().get("tag_name") or "").strip()
-        valor = tag[1:] if tag.lower().startswith("v") else tag
-        if valor:
-            _github_version_cache["ultimo"] = valor
+        location = r.headers.get("location", "")
+        if "/releases/tag/" in location:
+            tag = location.split("/releases/tag/", 1)[1].split("/")[0].split("?")[0]
+            valor = _normalizar_tag(tag)
+    except Exception:
+        pass
+
+    if not valor:
+        try:
+            import requests
+
+            r = requests.get(
+                f"https://api.github.com/repos/{_GITHUB_REPO}/releases/latest",
+                timeout=5,
+                headers={"Accept": "application/vnd.github+json", "User-Agent": "trueno-backend"},
+            )
+            r.raise_for_status()
+            valor = _normalizar_tag(str(r.json().get("tag_name") or ""))
+        except Exception:
+            pass
+
+    if valor:
+        _github_version_cache["ultimo"] = valor
         _github_version_cache["valor"] = valor
         _github_version_cache["expira"] = ahora + 300
-        return str(_github_version_cache["ultimo"] or "")
-    except Exception:
+    else:
         # Cachear el fallo brevemente y devolver la última versión conocida
         _github_version_cache["expira"] = ahora + 60
-        return str(_github_version_cache["ultimo"] or "")
+    return str(_github_version_cache["ultimo"] or "")
 
 
 @app.get("/app/version", tags=["Sistema"])
