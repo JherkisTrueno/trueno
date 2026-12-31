@@ -27,15 +27,7 @@ class _ScannerPageState extends State<ScannerPage> {
   void initState() {
     super.initState();
     _cameraController = MobileScannerController(
-      formats: const [
-        BarcodeFormat.ean13,
-        BarcodeFormat.ean8,
-        BarcodeFormat.upcA,
-        BarcodeFormat.upcE,
-        BarcodeFormat.code128,
-        BarcodeFormat.code39,
-        BarcodeFormat.qrCode,
-      ],
+      formats: const [BarcodeFormat.all],
     );
   }
 

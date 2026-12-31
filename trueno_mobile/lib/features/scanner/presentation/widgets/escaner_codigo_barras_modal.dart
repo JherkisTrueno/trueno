@@ -35,15 +35,7 @@ class EscanerCodigoBarrasModal extends StatefulWidget {
 
 class _EscanerCodigoBarrasModalState extends State<EscanerCodigoBarrasModal> {
   final MobileScannerController _controller = MobileScannerController(
-    formats: const [
-      BarcodeFormat.ean13,
-      BarcodeFormat.ean8,
-      BarcodeFormat.upcA,
-      BarcodeFormat.upcE,
-      BarcodeFormat.code128,
-      BarcodeFormat.code39,
-      BarcodeFormat.qrCode,
-    ],
+    formats: const [BarcodeFormat.all],
   );
 
   bool _procesado = false;
